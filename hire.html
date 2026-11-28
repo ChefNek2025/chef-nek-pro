@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>try{if(localStorage.getItem("cnp-theme")==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Chef Nek Hire & Train — Kitchen Staffing Platform</title>
@@ -35,51 +34,6 @@ nav{display:flex;align-items:center;justify-content:space-between;padding:16px 2
 .hero h1{font-family:var(--serif);font-size:clamp(2rem,5vw,3.4rem);color:#fff;line-height:1.18;margin-bottom:16px}
 .hero h1 span{color:var(--green)}
 .hero p{color:rgba(255,255,255,0.55);font-size:1rem;max-width:520px;margin:0 auto 40px;line-height:1.7}
-
-/* ── HERO SPLIT + NOW HIRING PANEL ── */
-.hero-grid>*{min-width:0}.hero-grid{position:relative;z-index:2;max-width:1120px;margin:0 auto;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;text-align:left}
-.hero-grid .hero-left p{margin:0 0 32px;max-width:520px;color:rgba(255,255,255,.78)}
-.hero-grid .toggle-wrap{justify-content:flex-start}
-.hire-panel{background:rgba(255,255,255,.08);border:1.5px solid rgba(45,212,160,.45);border-radius:22px;padding:20px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 60px rgba(0,0,0,.35),0 0 0 6px rgba(45,212,160,.06);animation:panelIn .8s .2s both cubic-bezier(.2,.8,.2,1)}
-@keyframes panelIn{from{opacity:0;transform:translateX(30px) scale(.97)}to{opacity:1;transform:none}}
-.hp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-.hp-title{display:flex;align-items:center;gap:9px;color:#fff;font-family:var(--serif);font-size:1.25rem;font-weight:700}
-.hp-dot{width:10px;height:10px;border-radius:50%;background:#2DD4A0;box-shadow:0 0 0 0 rgba(45,212,160,.7);animation:hpPulse 1.8s infinite}
-@keyframes hpPulse{70%{box-shadow:0 0 0 10px rgba(45,212,160,0)}100%{box-shadow:0 0 0 0 rgba(45,212,160,0)}}
-.hp-count{background:#2DD4A0;color:#04281a;font-size:.72rem;font-weight:800;padding:4px 11px;border-radius:100px}
-.hp-list{display:flex;flex-direction:column;gap:9px;max-height:330px;overflow-y:auto;padding-right:2px}
-.hp-job{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.95);border-radius:14px;padding:12px 14px;color:#0F2A1E;animation:hpRow .5s both;transition:transform .2s,box-shadow .2s}
-.hp-job:hover{transform:translateX(-4px);box-shadow:0 8px 22px rgba(0,0,0,.25)}
-@keyframes hpRow{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.hp-ic{width:38px;height:38px;border-radius:11px;background:#EDFAF4;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0}
-.hp-mid{flex:1;min-width:0}
-.hp-r{font-weight:800;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hp-d{font-size:.74rem;color:#4b5f55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hp-pay{font-weight:800;color:#0A7A55;font-size:.82rem;white-space:nowrap}
-.hp-ap{height:32px;padding:0 14px;border:none;border-radius:9px;background:#1D9E75;color:#fff;font-weight:700;font-size:.76rem;cursor:pointer;font-family:inherit;flex-shrink:0}
-.hp-ap:hover{background:#0F7A5A}
-.hp-empty{color:rgba(255,255,255,.85);text-align:center;padding:26px 10px;font-size:.88rem;line-height:1.6}
-.hp-foot{display:flex;gap:8px;margin-top:14px}
-.hp-foot button{flex:1;height:40px;border-radius:11px;font-family:inherit;font-weight:700;font-size:.8rem;cursor:pointer;border:1.5px solid rgba(255,255,255,.3);background:transparent;color:#fff}
-.hp-foot button.pri{background:#fff;color:#0F2A1E;border-color:#fff}
-.hp-foot button:hover{transform:translateY(-2px)}
-.hp-tag{display:inline-block;font-size:.6rem;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:100px;margin-right:6px;vertical-align:middle;background:#FFF3D6;color:#8A5A00}
-.hp-tag.job{background:#E3F7EE;color:#0A6B4B}
-.hp-ic.shift{background:#FFF3D6}
-.sm-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;display:none;align-items:center;justify-content:center;padding:16px}
-.sm-bg.show{display:flex}
-.sm{background:#fff;color:#0F2A1E;border-radius:20px;max-width:420px;width:100%;padding:24px;max-height:92vh;overflow:auto}
-.sm h3{font-family:var(--serif);font-size:1.25rem;margin-bottom:4px}
-.sm p{font-size:.85rem;color:#5b6f64;margin-bottom:12px}
-.sm label{display:block;font-size:.68rem;font-weight:800;color:#5b6f64;text-transform:uppercase;letter-spacing:.08em;margin:10px 0 5px}
-.sm input{width:100%;height:44px;border:1.5px solid rgba(0,0,0,.14);border-radius:11px;padding:0 13px;font:inherit;font-size:.92rem}
-.sm button.go{width:100%;height:48px;margin-top:16px;border:none;border-radius:12px;background:#1D9E75;color:#fff;font:inherit;font-weight:800;font-size:.95rem;cursor:pointer}
-.sm button.x{width:100%;height:40px;margin-top:8px;border:none;background:transparent;color:#5b6f64;font:inherit;font-weight:600;cursor:pointer}
-.sm .er{color:#C62828;font-size:.82rem;margin-top:10px;display:none}
-@media(max-width:860px){.hero-grid{grid-template-columns:minmax(0,1fr);text-align:center;gap:28px}.hero-grid .hero-left p{margin:0 auto 28px}.hero-grid .toggle-wrap{justify-content:center}.hire-panel{text-align:left}}
-@media(max-width:480px){.hero{padding:70px 16px 50px}.hp-job{padding:10px 10px;gap:9px}.hp-ic{display:none}.hp-ap{height:34px;padding:0 12px}.hp-pay{font-size:.76rem}}
-.hp-job{cursor:pointer}.hp-job:focus-visible{outline:3px solid #2DD4A0;outline-offset:2px}
-@media(prefers-reduced-motion:reduce){.hire-panel,.hp-job,.hp-dot{animation:none!important}}
 
 /* ── TOGGLE TABS ── */
 .toggle-wrap{display:flex;justify-content:center;margin-bottom:0;position:relative;z-index:2}
@@ -201,86 +155,6 @@ nav{display:flex;align-items:center;justify-content:space-between;padding:16px 2
   .training-grid{grid-template-columns:1fr}
   .stats-bar{grid-template-columns:repeat(2,1fr)}
 }
-
-/* ═════ NAV: quick form links, dark mode, motion ═════ */
-nav{gap:14px;flex-wrap:wrap}
-.nav-links a{color:rgba(255,255,255,.9);font-weight:600;position:relative;padding:8px 4px;transition:color .2s}
-.nav-links a::after{content:'';position:absolute;left:0;right:0;bottom:2px;height:2px;border-radius:2px;background:var(--green);transform:scaleX(0);transition:transform .25s}
-.nav-links a:hover::after,.nav-links a.active::after{transform:scaleX(1)}
-.nav-go{padding:8px 14px!important;border-radius:100px;background:rgba(29,158,117,.18);border:1px solid rgba(29,158,117,.5)}
-.nav-go::after{display:none}
-.nav-go:hover,.nav-go.active{background:var(--green);color:#fff;transform:translateY(-1px)}
-.nav-right{display:flex;align-items:center;gap:10px}
-.theme-btn{width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);cursor:pointer;display:grid;place-items:center;font-size:1rem;transition:transform .25s,background .25s}
-.theme-btn:hover{transform:rotate(-15deg) scale(1.08);background:rgba(29,158,117,.35)}
-.theme-btn .ico-sun{display:none}
-[data-theme="dark"] .theme-btn .ico-moon{display:none}[data-theme="dark"] .theme-btn .ico-sun{display:inline}
-@media(max-width:640px){.toggle-btn{padding:0 14px;font-size:.8rem;white-space:nowrap}.hero-eyebrow{font-size:.64rem;letter-spacing:.08em}.nav-links{display:flex;order:3;width:100%;gap:8px;justify-content:center}.nav-links a:not(.nav-go){display:none}.nav-go{padding:8px 12px!important;font-size:.76rem}}
-.nav-cta{transition:transform .2s,box-shadow .2s}.nav-cta:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(29,158,117,.45)}
-#progress{position:fixed;top:0;left:0;height:3px;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#1D9E75,#E8C84E);z-index:300}
-html{scroll-behavior:smooth;scroll-padding-top:90px}
-#request,#apply,#how{scroll-margin-top:90px}
-
-/* hero motion */
-.hero-bg{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.hero>*:not(.hero-bg):not(.hero-float){position:relative;z-index:2}
-.hero-float{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
-.hero-float span{position:absolute;bottom:-60px;left:var(--x);font-size:var(--s);opacity:0;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45));animation:foodrise 18s linear infinite;animation-delay:var(--d)}
-@keyframes foodrise{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:.8}85%{opacity:.6}100%{transform:translateY(-75vh) rotate(300deg);opacity:0}}
-.hero h1 span{background:linear-gradient(100deg,#1D9E75,#5DCAA5,#1D9E75);background-size:200% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:shine 5s linear infinite}
-@keyframes shine{to{background-position:200% center}}
-.hero h1,.hero p,.hero-eyebrow,.toggle-wrap{animation:rise .8s cubic-bezier(.2,.7,.2,1) both}
-.hero h1{animation-delay:.1s}.hero p{animation-delay:.2s}.toggle-wrap{animation-delay:.3s}
-@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
-.hero-eyebrow{color:#2DD4A0}
-.hero p{color:rgba(255,255,255,.88)}
-.toggle-btn{color:rgba(255,255,255,.9)}
-.toggle-btn.active{color:var(--ink);box-shadow:0 8px 22px -8px rgba(0,0,0,.5)}
-.toggle-btn:not(.active):hover{background:rgba(255,255,255,.14);transform:translateY(-2px)}
-.stat-label,.profile-sub{color:rgba(255,255,255,.78)}
-.profile-label{color:rgba(255,255,255,.85)}
-
-/* interactive cards */
-.worker-card,.training-card,.job-card,.how-card{position:relative;overflow:hidden;transition:transform .25s ease-out,border-color .25s,box-shadow .25s,background .25s}
-.worker-card::after,.training-card::after,.how-card::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--sx,50%) var(--sy,0%),rgba(29,158,117,.2),transparent 62%)}
-.worker-card:hover::after,.training-card:hover::after,.how-card:hover::after{opacity:1}
-.worker-card:hover,.training-card:hover,.how-card:hover{transform:translateY(-6px) rotateX(calc(var(--rx,0)*1deg)) rotateY(calc(var(--ry,0)*1deg))}
-.workers-grid>*{animation:cardin .6s cubic-bezier(.2,.7,.2,1) both}
-.workers-grid>*:nth-child(2){animation-delay:.08s}.workers-grid>*:nth-child(3){animation-delay:.16s}.workers-grid>*:nth-child(4){animation-delay:.24s}
-@keyframes cardin{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
-.rv{opacity:0;transform:translateY(28px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
-.rv.in{opacity:1;transform:none}
-.how-card .how-num{transition:transform .3s}.how-card:hover .how-num{transform:scale(1.25) rotate(-6deg)}
-.submit-btn,.worker-btn,.job-apply{position:relative;overflow:hidden}
-.submit-btn::after,.worker-btn::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:btnshine 3.8s ease-in-out infinite}
-@keyframes btnshine{0%,60%{left:-60%}100%{left:130%}}
-.form-input,.form-select,.form-textarea,.profile-input,.profile-select,.profile-textarea{transition:border-color .2s,box-shadow .2s,transform .2s}
-.form-input:focus,.form-select:focus,.form-textarea:focus{box-shadow:0 0 0 4px rgba(29,158,117,.18);transform:translateY(-1px)}
-.profile-input:focus,.profile-select:focus,.profile-textarea:focus{box-shadow:0 0 0 4px rgba(29,158,117,.3)}
-.success-icon{animation:pop .7s cubic-bezier(.2,1.6,.3,1) both}
-@keyframes pop{from{transform:scale(0) rotate(-30deg)}to{transform:none}}
-.stat-val{transition:transform .3s}.stat-item:hover .stat-val{transform:scale(1.15)}
-
-/* readability */
-.muted,.worker-pos,.job-details,.section-sub,.how-desc,.training-desc,.success-sub,.form-label{color:#5c5a52}
-
-/* dark mode */
-[data-theme="dark"]{--ink:#f4f7f3;--muted:#b9c6bc;--cream:#101d15;color-scheme:dark}
-[data-theme="dark"] body{background:#0c1610;color:var(--ink)}
-[data-theme="dark"] .muted,[data-theme="dark"] .worker-pos,[data-theme="dark"] .job-details,[data-theme="dark"] .section-sub,[data-theme="dark"] .how-desc,[data-theme="dark"] .training-desc,[data-theme="dark"] .success-sub,[data-theme="dark"] .form-label{color:#b9c6bc}
-[data-theme="dark"] .worker-card,[data-theme="dark"] .training-card,[data-theme="dark"] .how-card,[data-theme="dark"] .modal-box{background:#13231a;border-color:#27402f}
-[data-theme="dark"] .training-card.selected{background:#16402e}
-[data-theme="dark"] .job-card{background:#13231a;border-color:#27402f}[data-theme="dark"] .job-card:hover{background:#17301f}
-[data-theme="dark"] .post-job-wrap,[data-theme="dark"] .how-wrap{background:#101d15}
-[data-theme="dark"] .tag{background:#1b2e22;color:#c6d3c9}
-[data-theme="dark"] .tag.green,[data-theme="dark"] .cert-badge{background:#17402e;color:#8fe8c3}
-[data-theme="dark"] .form-input,[data-theme="dark"] .form-select,[data-theme="dark"] .form-textarea{background:#1a2e22;color:#fff;border-color:rgba(255,255,255,.18)}
-[data-theme="dark"] .form-input::placeholder,[data-theme="dark"] .form-textarea::placeholder{color:rgba(255,255,255,.55)}
-[data-theme="dark"] .form-label,[data-theme="dark"] .modal-sub{color:#c6d3c9}
-[data-theme="dark"] .modal-close{background:#1b2e22;color:#fff}
-[data-theme="dark"] .err-box{background:#3a1a1c;border-color:#7a2a2d;color:#ff9a97}
-[data-theme="dark"] .section-title,[data-theme="dark"] .post-job-title,[data-theme="dark"] .jobs-title,[data-theme="dark"] .success-title,[data-theme="dark"] .how-title,[data-theme="dark"] .worker-name,[data-theme="dark"] .training-type,[data-theme="dark"] .job-restaurant,[data-theme="dark"] .modal-title{color:#fff}
-@media(prefers-reduced-motion:reduce){.hero-float,.hero-bg{display:none}.hero h1 span,.submit-btn::after,.worker-btn::after,.hero h1,.hero p,.hero-eyebrow,.toggle-wrap,.workers-grid>*,.success-icon{animation:none!important}.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
@@ -290,22 +164,14 @@ html{scroll-behavior:smooth;scroll-padding-top:90px}
   <a href="/" class="nav-logo">Chef Nek <span>Pro</span></a>
   <div class="nav-links">
     <a href="/">Home</a>
-    <a href="#request" class="nav-go" data-tab="restaurant"><span>🍳</span> I Need Workers</a>
-    <a href="#apply" class="nav-go" data-tab="worker"><span>👨‍🍳</span> I Want to Work</a>
+    <a href="/app">Platform</a>
     <a href="#how">How It Works</a>
   </div>
-  <div class="nav-right">
-    <button class="theme-btn" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Dark / light mode"><span class="ico-moon">🌙</span><span class="ico-sun">☀️</span></button>
-    <a href="/app" class="nav-cta">Sign In →</a>
-  </div>
+  <a href="/app" class="nav-cta">Sign In →</a>
 </nav>
 
-<div id="progress" aria-hidden="true"></div>
 <!-- HERO -->
-<section class="hero" id="top">
-  <canvas class="hero-bg" id="hbg" aria-hidden="true"></canvas>
-  <div class="hero-float" aria-hidden="true"><span style="--x:6%;--d:0s;--s:2rem">🥕</span><span style="--x:22%;--d:-5s;--s:1.6rem">🍅</span><span style="--x:40%;--d:-9s;--s:1.9rem">🌿</span><span style="--x:62%;--d:-3s;--s:1.7rem">🧅</span><span style="--x:80%;--d:-7s;--s:2.2rem">🍋</span><span style="--x:93%;--d:-11s;--s:1.5rem">🥩</span></div>
-  <div class="hero-grid"><div class="hero-left">
+<section class="hero">
   <div class="hero-eyebrow">🍳 DMV Kitchen Staffing — Powered by Chef Nek</div>
   <h1>The Smarter Way to<br>Staff Your <span>Kitchen</span></h1>
   <p>Chef Nek personally trains and certifies kitchen workers. Every placement comes with real skills, food safety knowledge, and platform training built in.</p>
@@ -316,13 +182,6 @@ html{scroll-behavior:smooth;scroll-padding-top:90px}
       <button class="toggle-btn active" onclick="switchTab('restaurant', this)">🍳 I Need Workers</button>
       <button class="toggle-btn" onclick="switchTab('worker', this)">👨‍🍳 I Want to Work</button>
     </div>
-  </div>
-  </div>
-  <aside class="hire-panel" aria-label="Open positions">
-    <div class="hp-head"><div class="hp-title"><span class="hp-dot"></span>Now Hiring</div><span class="hp-count" id="hp-count">…</span></div>
-    <div class="hp-list" id="hp-list"><div class="hp-empty">Loading open positions…</div></div>
-    <div class="hp-foot"><button class="pri" type="button" id="hp-work">👨‍🍳 I want a job</button><button type="button" id="hp-need">🍳 I need staff</button></div>
-  </aside>
   </div>
 </section>
 
@@ -354,7 +213,7 @@ html{scroll-behavior:smooth;scroll-padding-top:90px}
       <p class="section-sub">Tell us what you need — Chef Nek will find and train the right person for your kitchen.</p>
     </div>
 
-    <div class="post-job-wrap" id="request">
+    <div class="post-job-wrap">
       <div class="post-job-title">📋 Request a Certified Worker</div>
 
       <div id="job-success" class="success-box">
@@ -380,12 +239,6 @@ html{scroll-behavior:smooth;scroll-padding-top:90px}
             <input id="j-phone" class="form-input" type="tel" placeholder="(202) 555-0100">
           </div>
           <div>
-            <label class="form-label">Email *</label>
-            <input id="j-email" class="form-input" type="email" autocomplete="email" placeholder="owner@restaurant.com">
-          </div>
-        </div>
-        <div class="form-grid">
-          <div style="grid-column:1/-1">
             <label class="form-label">Position Needed *</label>
             <select id="j-position" class="form-select">
               <option value="">Select position...</option>
@@ -442,7 +295,7 @@ html{scroll-behavior:smooth;scroll-padding-top:90px}
   <div class="worker-wrap">
 
     <!-- Profile + Apply -->
-    <div class="profile-card" id="apply">
+    <div class="profile-card">
       <div class="profile-title">👨‍🍳 Apply for Chef Nek Training</div>
       <div class="profile-sub">Get certified and placed in a top DMV kitchen. Chef Nek trains you personally.</div>
 
@@ -465,7 +318,7 @@ html{scroll-behavior:smooth;scroll-padding-top:90px}
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
           <div>
-            <label class="profile-label">Email *</label>
+            <label class="profile-label">Email</label>
             <input id="a-email" class="profile-input" type="email" placeholder="your@email.com">
           </div>
           <div>
@@ -640,7 +493,6 @@ window.switchTab = (tab, btn) => {
   document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
   btn.classList.add('active');
-  document.querySelectorAll('.nav-go').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
 };
 
 // ── Training type selection ────────────────────────
@@ -697,86 +549,6 @@ async function loadWorkers() {
   } catch(e) { console.error(e); }
 }
 
-// ── Hero "Now Hiring" panel ───────────────────────
-let _heroJobs = [], _heroShifts = [];
-function renderHeroJobs(jobs) { _heroJobs = jobs || []; drawHero(); }
-function renderHeroShifts(shifts) { _heroShifts = shifts || []; drawHero(); }
-function drawHero() {
-  const esc = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const box = document.getElementById('hp-list'), cnt = document.getElementById('hp-count');
-  if (!box) return;
-  const total = _heroJobs.length + _heroShifts.length;
-  cnt.textContent = total ? total + ' open' : 'Soon';
-  if (!total) { box.innerHTML = '<div class="hp-empty">🍳 New kitchen jobs and shifts are posted here as restaurants hire.<br>Join Chef Nek\'s training and be first in line.</div>'; return; }
-  box.innerHTML = '';
-  const sec = x => (x.createdAt&&x.createdAt.seconds)||0;
-  const shifts = _heroShifts.slice().sort((x,y) => (x.date+x.start).localeCompare(y.date+y.start));
-  const jobs = _heroJobs.slice().sort((x,y) => sec(y)-sec(x));
-  let i = 0;
-  const t12 = h => { const p = String(h||'0:0').split(':').map(Number); return ((p[0]%12)||12) + (p[1] ? ':' + String(p[1]).padStart(2,'0') : '') + (p[0]>=12?'pm':'am'); };
-  const dl = d => { const p = String(d||'').split('-').map(Number); return isNaN(p[0]) ? '' : new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}); };
-  shifts.forEach(sh => {
-    const row = document.createElement('div');
-    row.className = 'hp-job'; row.style.animationDelay = (0.35 + (i++)*0.08) + 's';
-    row.innerHTML = `<div class="hp-ic shift">⏱️</div><div class="hp-mid"><div class="hp-r"><span class="hp-tag">SHIFT</span>${esc(sh.restaurant)}</div><div class="hp-d">${esc(sh.position)} · ${esc(dl(sh.date))} ${esc(t12(sh.start))}–${esc(t12(sh.end))} · ${esc(sh.area||'DMV Area')}</div></div><div class="hp-pay">${sh.pay?'$'+esc(Number(sh.pay).toFixed(2).replace(/\.00$/,''))+'/hr':''}</div><button class="hp-ap" type="button">Apply</button>`;
-    row.tabIndex = 0; row.setAttribute('role','button'); row.setAttribute('aria-label','Apply for this shift at ' + (sh.restaurant||''));
-    const goS = () => openShiftApply(sh); row.addEventListener('click', goS); row.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); goS(); } });
-    box.appendChild(row);
-  });
-  jobs.forEach(j => {
-    const row = document.createElement('div');
-    row.className = 'hp-job'; row.style.animationDelay = (0.35 + (i++)*0.08) + 's';
-    row.innerHTML = `<div class="hp-ic">🔪</div><div class="hp-mid"><div class="hp-r"><span class="hp-tag job">JOB</span>${esc(j.restaurant)}</div><div class="hp-d">${esc(j.position)} · ${esc(j.area||'DMV Area')} · ${esc(j.type||'Full-time')}</div></div><div class="hp-pay">${esc(j.pay||'')}</div><button class="hp-ap" type="button">Apply</button>`;
-    row.tabIndex = 0; row.setAttribute('role','button'); row.setAttribute('aria-label','Apply for this job at ' + (j.restaurant||''));
-    const goJ = () => applyToJob(j.id, j.restaurant); row.addEventListener('click', goJ); row.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); goJ(); } });
-    box.appendChild(row);
-  });
-}
-
-// ── Shift cover: open shifts + apply ───────────────
-let _applyShift = null;
-function openShiftApply(sh) {
-  _applyShift = sh;
-  const t12 = h => { const p = String(h||'0:0').split(':').map(Number); return ((p[0]%12)||12) + ':' + String(p[1]||0).padStart(2,'0') + (p[0]>=12?' PM':' AM'); };
-  const p = String(sh.date||'').split('-').map(Number);
-  const when = isNaN(p[0]) ? '' : new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-  document.getElementById('sm-info').textContent = sh.restaurant + ' · ' + sh.position + ' · ' + when + ', ' + t12(sh.start) + ' – ' + t12(sh.end);
-  document.getElementById('sm-form').style.display = ''; document.getElementById('sm-done').style.display = 'none';
-  document.getElementById('sm-err').style.display = 'none';
-  const go = document.getElementById('sm-go'); go.disabled = false; go.textContent = 'Send my application';
-  document.getElementById('sm-bg').classList.add('show');
-  setTimeout(() => document.getElementById('sm-name').focus(), 50);
-}
-function closeShiftApply() { document.getElementById('sm-bg').classList.remove('show'); }
-document.getElementById('sm-close')?.addEventListener('click', closeShiftApply);
-document.getElementById('sm-ok')?.addEventListener('click', closeShiftApply);
-document.getElementById('sm-bg')?.addEventListener('click', e => { if (e.target.id === 'sm-bg') closeShiftApply(); });
-document.getElementById('sm-go')?.addEventListener('click', async () => {
-  const name = document.getElementById('sm-name').value.trim(), phone = document.getElementById('sm-phone').value.trim(), email = document.getElementById('sm-email').value.trim();
-  const er = document.getElementById('sm-err'); er.style.display = 'none';
-  if (name.length < 2) { er.textContent = 'Please enter your full name.'; er.style.display = 'block'; return; }
-  if (phone.replace(/\D/g,'').length < 10) { er.textContent = 'Please enter a valid phone number.'; er.style.display = 'block'; return; }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { er.textContent = 'Please enter a valid email address.'; er.style.display = 'block'; return; }
-  const btn = document.getElementById('sm-go'); btn.disabled = true; btn.textContent = 'Sending...';
-  try {
-    await addDoc(collection(db, 'htShiftApps'), {shiftId: _applyShift.id, name, phone, email, note: '', createdAt: serverTimestamp()});
-    document.getElementById('sm-form').style.display = 'none'; document.getElementById('sm-done').style.display = 'block';
-  } catch (e) { btn.disabled = false; btn.textContent = 'Send my application'; er.textContent = 'Could not send. Please check your internet and try again.'; er.style.display = 'block'; }
-});
-async function loadShifts() {
-  try {
-    const snap = await getDocs(collection(db, 'htOpenShifts'));
-    const today = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
-    renderHeroShifts(snap.docs.map(d => ({id: d.id, ...d.data()})).filter(x => x.date >= today));
-  } catch (e) { console.error(e); }
-}
-
-document.getElementById('hp-work')?.addEventListener('click', () => applyToJob());
-document.getElementById('hp-need')?.addEventListener('click', () => {
-  switchTab('restaurant', document.querySelectorAll('.toggle-btn')[0]);
-  document.getElementById('request')?.scrollIntoView({behavior:'smooth'});
-});
-
 // ── Load open jobs ─────────────────────────────────
 async function loadJobs() {
   try {
@@ -785,7 +557,6 @@ async function loadJobs() {
     const jobs = snap.docs.map(d => ({id: d.id, ...d.data()}));
     const list = document.getElementById('jobs-list');
 
-    renderHeroJobs(jobs);
     if (!jobs.length) {
       list.innerHTML = `<div style="background:var(--cream);border-radius:14px;padding:32px;text-align:center;color:var(--muted);">
         <div style="font-size:1.5rem;margin-bottom:8px;">📋</div>
@@ -795,49 +566,37 @@ async function loadJobs() {
       return;
     }
 
-    const esc = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     list.innerHTML = '';
-    jobs.sort((x,y) => ((y.createdAt&&y.createdAt.seconds)||0) - ((x.createdAt&&x.createdAt.seconds)||0));
-    renderHeroJobs(jobs);
     jobs.forEach(j => {
-      const card = document.createElement('div');
-      card.className = 'job-card';
-      card.innerHTML = `<div>
-          <div class="job-restaurant">${esc(j.restaurant)}</div>
-          <div class="job-details">${esc(j.position)} · ${esc(j.area || 'DMV Area')} · ${esc(j.type || 'Full-time')}</div>
+      list.innerHTML += `<div class="job-card">
+        <div>
+          <div class="job-restaurant">${j.restaurant}</div>
+          <div class="job-details">${j.position} · ${j.area || 'DMV Area'} · ${j.type || 'Full-time'}</div>
         </div>
         <div style="text-align:right;flex-shrink:0;margin-left:16px;">
-          <div class="job-pay">${esc(j.pay || 'Competitive')}</div>
-          <button class="job-apply" type="button">Apply</button>
-        </div>`;
-      card.querySelector('.job-apply').addEventListener('click', () => applyToJob(j.id, j.restaurant));
-      list.appendChild(card);
+          <div class="job-pay">${j.pay || 'Competitive'}</div>
+          <button class="job-apply" onclick="applyToJob('${j.id}', '${j.restaurant}')">Apply</button>
+        </div>
+      </div>`;
     });
-  } catch(e) { console.error(e); renderHeroJobs([]); }
+  } catch(e) { console.error(e); }
 }
 
 loadWorkers();
 loadJobs();
-loadShifts();
 
 // ── Submit job request (restaurant) ───────────────
 window.submitJobRequest = async () => {
   const restaurant = document.getElementById('j-restaurant')?.value.trim();
   const name       = document.getElementById('j-name')?.value.trim();
   const phone      = document.getElementById('j-phone')?.value.trim();
-  const email      = document.getElementById('j-email')?.value.trim();
   const position   = document.getElementById('j-position')?.value;
   const errEl      = document.getElementById('j-err');
   const btn        = document.getElementById('j-submit');
 
-  if (!restaurant || !name || !phone || !email || !position) {
+  if (!restaurant || !name || !phone || !position) {
     errEl.style.display = 'block';
-    errEl.textContent = 'Please fill in all required fields, including email.';
-    return;
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-    errEl.style.display = 'block';
-    errEl.textContent = 'Please enter a valid email address.';
+    errEl.textContent = 'Please fill in all required fields.';
     return;
   }
   errEl.style.display = 'none';
@@ -845,7 +604,7 @@ window.submitJobRequest = async () => {
 
   try {
     await addDoc(collection(db, 'htApplicants'), {
-      name, restaurantName: restaurant, phone, email, position,
+      name, restaurantName: restaurant, phone, position,
       workerCount: document.getElementById('j-count')?.value,
       startDate: document.getElementById('j-when')?.value,
       notes: document.getElementById('j-notes')?.value || '',
@@ -855,10 +614,9 @@ window.submitJobRequest = async () => {
     });
     await addDoc(collection(db, 'notifications'), {
       type: 'staff-request',
-      message: `🍳 NEW REQUEST: ${restaurant} needs ${position} — Contact: ${name} ${phone} ${email}`,
+      message: `🍳 NEW REQUEST: ${restaurant} needs ${position} — Contact: ${name} ${phone}`,
       restaurantId: 'admin', read: false, createdAt: serverTimestamp()
     });
-    fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({kind:'restaurant-request',name,phone,email,restaurant,position,count:document.getElementById('j-count')?.value,when:document.getElementById('j-when')?.value,notes:document.getElementById('j-notes')?.value||'',source:'hire-page'})}).catch(()=>{});
     document.getElementById('job-form').style.display = 'none';
     document.getElementById('job-success').classList.add('show');
   } catch(e) {
@@ -872,18 +630,12 @@ window.submitApplication = async () => {
   const name     = document.getElementById('a-name')?.value.trim();
   const phone    = document.getElementById('a-phone')?.value.trim();
   const position = document.getElementById('a-position')?.value;
-  const emailA   = document.getElementById('a-email')?.value.trim();
   const errEl    = document.getElementById('a-err');
   const btn      = document.getElementById('a-submit');
 
-  if (!name || !phone || !emailA || !position) {
+  if (!name || !phone || !position) {
     errEl.style.display = 'block';
-    errEl.textContent = 'Please fill in Name, Phone, Email, and Position.';
-    return;
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailA)) {
-    errEl.style.display = 'block';
-    errEl.textContent = 'Please enter a valid email address.';
+    errEl.textContent = 'Please fill in Name, Phone, and Position.';
     return;
   }
   errEl.style.display = 'none';
@@ -908,7 +660,6 @@ window.submitApplication = async () => {
       message: `👨‍🍳 NEW APPLICANT: ${name} — ${position} — ${window._trainingType === 'inperson' ? 'In-Person' : 'Online'} training`,
       restaurantId: 'admin', read: false, createdAt: serverTimestamp()
     });
-    fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({kind:'worker-application',name,phone,email:document.getElementById('a-email')?.value||'',position,training:window._trainingType==='inperson'?'In-Person':'Online',source:'hire-page'})}).catch(()=>{});
     document.getElementById('apply-form').style.display = 'none';
     document.getElementById('apply-success').classList.add('show');
   } catch(e) {
@@ -957,79 +708,8 @@ window.submitContactRequest = async () => {
 
 window.applyToJob = (jobId, restaurant) => {
   switchTab('worker', document.querySelectorAll('.toggle-btn')[1]);
-  setTimeout(() => (document.getElementById('apply') || document.body).scrollIntoView({behavior: 'smooth'}), 60);
+  window.scrollTo({top: 0, behavior: 'smooth'});
 };
 </script>
-
-<script>
-(function(){
-  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches, fine=matchMedia('(hover:hover) and (pointer:fine)').matches;
-  /* theme */
-  var tb=document.getElementById('themeBtn');
-  function lab(){tb.setAttribute('aria-label',document.documentElement.getAttribute('data-theme')==='dark'?'Switch to light mode':'Switch to dark mode');}
-  lab();
-  tb.addEventListener('click',function(){var d=document.documentElement.getAttribute('data-theme')==='dark';if(d)document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme','dark');try{localStorage.setItem('cnp-theme',d?'light':'dark');}catch(e){}lab();});
-  /* nav quick links -> open the right tab and scroll to its form */
-  document.querySelectorAll('.nav-go').forEach(function(a){
-    a.addEventListener('click',function(e){
-      e.preventDefault();
-      var tab=a.dataset.tab, i=tab==='restaurant'?0:1, btn=document.querySelectorAll('.toggle-btn')[i];
-      if(window.switchTab&&btn){window.switchTab(tab,btn);}else{document.querySelectorAll('.section').forEach(function(x){x.classList.remove('active');});document.querySelectorAll('.toggle-btn').forEach(function(x){x.classList.remove('active');});var ts=document.getElementById('tab-'+tab);if(ts)ts.classList.add('active');if(btn)btn.classList.add('active');document.querySelectorAll('.nav-go').forEach(function(x){x.classList.toggle('active',x.dataset.tab===tab);});}
-      var t=document.getElementById(tab==='restaurant'?'request':'apply');
-      setTimeout(function(){if(t)t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});var f=t&&t.querySelector('input');if(f)setTimeout(function(){try{f.focus({preventScroll:true});}catch(x){}},650);},60);
-    });
-  });
-  var tab0=document.querySelector('.nav-go[data-tab="restaurant"]');if(tab0)tab0.classList.add('active');
-  /* scroll progress */
-  var pr=document.getElementById('progress'),tk=false;
-  function sp(){tk=false;var h=document.documentElement.scrollHeight-innerHeight;pr.style.transform='scaleX('+(h>0?Math.min(1,scrollY/h):0)+')';}
-  addEventListener('scroll',function(){if(!tk){tk=true;requestAnimationFrame(sp);}},{passive:true});sp();
-  /* reveal on scroll */
-  var rv=[].slice.call(document.querySelectorAll('.post-job-wrap,.profile-card,.training-card,.how-card,.stat-item,.rest-header,.jobs-title'));
-  rv.forEach(function(el,i){el.classList.add('rv');el.style.transitionDelay=((i%4)*0.08)+'s';});
-  if('IntersectionObserver' in window&&!reduce){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{threshold:.12});rv.forEach(function(el){io.observe(el);});}
-  else rv.forEach(function(el){el.classList.add('in');});
-  /* card spotlight + tilt (delegated, works for dynamic cards) */
-  if(fine&&!reduce){
-    document.addEventListener('pointermove',function(e){
-      var c=e.target.closest&&e.target.closest('.worker-card,.training-card,.how-card');if(!c)return;
-      var r=c.getBoundingClientRect();
-      c.style.setProperty('--sx',((e.clientX-r.left)/r.width*100).toFixed(1)+'%');c.style.setProperty('--sy',((e.clientY-r.top)/r.height*100).toFixed(1)+'%');
-      c.style.setProperty('--ry',(((e.clientX-r.left)/r.width-.5)*8).toFixed(1));c.style.setProperty('--rx',(-((e.clientY-r.top)/r.height-.5)*6).toFixed(1));
-    });
-    document.addEventListener('pointerout',function(e){var c=e.target.closest&&e.target.closest('.worker-card,.training-card,.how-card');if(c&&!c.contains(e.relatedTarget)){c.style.setProperty('--rx',0);c.style.setProperty('--ry',0);}});
-  }
-  /* hero particle network */
-  var hero=document.getElementById('top'),cv=document.getElementById('hbg');
-  if(hero&&cv&&cv.getContext&&!reduce){
-    var cx=cv.getContext('2d'),W=0,H=0,P=[],mo={x:-999,y:-999,on:false},run=true;
-    function size(){var r=hero.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);P=[];for(var i=0;i<Math.max(22,Math.min(60,W/24));i++)P.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,r:Math.random()*1.6+.6});}
-    function draw(){
-      if(!run)return;cx.clearRect(0,0,W,H);
-      if(mo.on){var g=cx.createRadialGradient(mo.x,mo.y,0,mo.x,mo.y,240);g.addColorStop(0,'rgba(29,158,117,.22)');g.addColorStop(1,'rgba(29,158,117,0)');cx.fillStyle=g;cx.fillRect(mo.x-240,mo.y-240,480,480);}
-      for(var i=0;i<P.length;i++){var a=P[i];a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>W)a.vx*=-1;if(a.y<0||a.y>H)a.vy*=-1;
-        cx.globalAlpha=.7;cx.fillStyle='#5DCAA5';cx.beginPath();cx.arc(a.x,a.y,a.r,0,6.283);cx.fill();
-        for(var j=i+1;j<P.length;j++){var b=P[j],dx=a.x-b.x,dy=a.y-b.y,d=dx*dx+dy*dy;if(d<15000){cx.globalAlpha=(1-d/15000)*.25;cx.strokeStyle='#5DCAA5';cx.lineWidth=.8;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke();}}
-        if(mo.on){var mx=a.x-mo.x,my=a.y-mo.y,md=mx*mx+my*my;if(md<26000){cx.globalAlpha=(1-md/26000)*.6;cx.strokeStyle='#E8C84E';cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(mo.x,mo.y);cx.stroke();}}
-      }
-      cx.globalAlpha=1;requestAnimationFrame(draw);
-    }
-    size();addEventListener('resize',size);
-    if('IntersectionObserver' in window)new IntersectionObserver(function(es){var v=es[0].isIntersecting;if(v&&!run){run=true;requestAnimationFrame(draw);}else if(!v)run=false;}).observe(hero);
-    if(fine){hero.addEventListener('pointermove',function(e){var r=hero.getBoundingClientRect();mo.x=e.clientX-r.left;mo.y=e.clientY-r.top;mo.on=true;});hero.addEventListener('pointerleave',function(){mo.on=false;});}
-    requestAnimationFrame(draw);
-  }
-})();
-</script>
-<div class="sm-bg" id="sm-bg"><div class="sm" role="dialog" aria-modal="true" aria-labelledby="sm-title">
-  <div id="sm-form"><h3 id="sm-title">Apply for this shift</h3><p id="sm-info"></p>
-    <label for="sm-name">Full name *</label><input id="sm-name" autocomplete="name">
-    <label for="sm-phone">Phone *</label><input id="sm-phone" type="tel" autocomplete="tel" inputmode="tel">
-    <label for="sm-email">Email *</label><input id="sm-email" type="email" autocomplete="email">
-    <div class="er" id="sm-err"></div>
-    <button class="go" id="sm-go" type="button">Send my application</button>
-    <button class="x" id="sm-close" type="button">Cancel</button></div>
-  <div id="sm-done" style="display:none;text-align:center;padding:10px 0"><div style="font-size:2.4rem">✅</div><h3>Application sent</h3><p>Chef Nek will call or text you if you are chosen for this shift.</p><button class="go" id="sm-ok" type="button">Done</button></div>
-</div></div>
 </body>
 </html>
