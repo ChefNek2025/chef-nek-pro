@@ -669,6 +669,7 @@ async function loadWorkers() {
     }
 
     grid.innerHTML = '';
+    const wesc = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const colors = ['#1D9E75','#2563EB','#7C3AED','#E53935','#F2A623'];
     workers.forEach((w, i) => {
       const ini = (w.name||'?').split(' ').map(x=>x[0]).join('').toUpperCase().slice(0,2);
@@ -679,17 +680,17 @@ async function loadWorkers() {
         <div class="worker-top">
           <div class="worker-avatar" style="background:${col}">${ini}</div>
           <div>
-            <div class="worker-name">${w.name}</div>
-            <div class="worker-pos">${w.position || 'Kitchen Staff'}</div>
+            <div class="worker-name">${wesc(w.name)}</div>
+            <div class="worker-pos">${wesc(w.position || 'Kitchen Staff')}</div>
           </div>
         </div>
         <div class="cert-badge">✅ Chef Nek Certified</div>
         <div class="worker-tags">
-          <span class="tag green">${w.position || 'Kitchen'}</span>
-          <span class="tag">${w.experience || 'Entry level'}</span>
+          <span class="tag green">${wesc(w.position || 'Kitchen')}</span>
+          <span class="tag">${wesc(w.experience || 'Entry level')}</span>
           <span class="tag">${w.trainingType === 'inperson' ? 'In-Person Trained' : 'Online Trained'}</span>
         </div>
-        <button class="worker-btn" onclick="openContactModal('${w.name}', '${w.id}')">
+        <button class="worker-btn" data-wn="${wesc(w.name)}" data-wid="${wesc(w.id)}" onclick="openContactModal(this.dataset.wn, this.dataset.wid)">
           Request This Worker →
         </button>`;
       grid.appendChild(card);
@@ -726,9 +727,9 @@ function drawHero() {
   jobs.forEach(j => {
     const row = document.createElement('div');
     row.className = 'hp-job'; row.style.animationDelay = (0.35 + (i++)*0.08) + 's';
-    row.innerHTML = `<div class="hp-ic">🔪</div><div class="hp-mid"><div class="hp-r"><span class="hp-tag job">JOB</span>${esc(j.restaurant)}</div><div class="hp-d">${esc(j.position)} · ${esc(j.area||'DMV Area')} · ${esc(j.type||'Full-time')}</div></div><div class="hp-pay">${esc(j.pay||'')}</div><button class="hp-ap" type="button">Apply</button>`;
+    row.innerHTML = `<div class="hp-ic">🔪</div><div class="hp-mid"><div class="hp-r"><span class="hp-tag job">JOB</span>${esc(j.restaurant)}</div><div class="hp-d">${esc(j.position)} · ${esc(j.area||'DMV Area')} · ${esc(j.type||'Full-time')}${j.schedule?' · '+esc(j.schedule):''}</div></div><div class="hp-pay">${esc(j.pay||'')}</div><button class="hp-ap" type="button">Apply</button>`;
     row.tabIndex = 0; row.setAttribute('role','button'); row.setAttribute('aria-label','Apply for this job at ' + (j.restaurant||''));
-    const goJ = () => applyToJob(j.id, j.restaurant); row.addEventListener('click', goJ); row.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); goJ(); } });
+    const goJ = () => applyToJob(j.id, j.restaurant, j.position); row.addEventListener('click', goJ); row.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); goJ(); } });
     box.appendChild(row);
   });
 }
@@ -804,13 +805,13 @@ async function loadJobs() {
       card.className = 'job-card';
       card.innerHTML = `<div>
           <div class="job-restaurant">${esc(j.restaurant)}</div>
-          <div class="job-details">${esc(j.position)} · ${esc(j.area || 'DMV Area')} · ${esc(j.type || 'Full-time')}</div>
+          <div class="job-details">${esc(j.position)} · ${esc(j.area || 'DMV Area')} · ${esc(j.type || 'Full-time')}${j.schedule ? ' · ' + esc(j.schedule) : ''}</div>
         </div>
         <div style="text-align:right;flex-shrink:0;margin-left:16px;">
           <div class="job-pay">${esc(j.pay || 'Competitive')}</div>
           <button class="job-apply" type="button">Apply</button>
         </div>`;
-      card.querySelector('.job-apply').addEventListener('click', () => applyToJob(j.id, j.restaurant));
+      card.querySelector('.job-apply').addEventListener('click', () => applyToJob(j.id, j.restaurant, j.position));
       list.appendChild(card);
     });
   } catch(e) { console.error(e); renderHeroJobs([]); }
@@ -901,6 +902,7 @@ window.submitApplication = async () => {
       trainingFee: window._trainingType === 'inperson' ? 299 : 150,
       stage: 'applied', source: 'hire-page',
       requestType: 'worker-application',
+      ...(window._applyJob ? {jobId: window._applyJob.id, jobRestaurant: window._applyJob.restaurant, jobPosition: window._applyJob.position} : {}),
       certified: false, createdAt: serverTimestamp()
     });
     await addDoc(collection(db, 'notifications'), {
@@ -955,7 +957,22 @@ window.submitContactRequest = async () => {
   }
 };
 
-window.applyToJob = (jobId, restaurant) => {
+window._applyJob = null;
+function showApplyBanner() {
+  const form = document.getElementById('apply-form'); if (!form) return;
+  let b = document.getElementById('apply-job-banner');
+  if (!window._applyJob) { if (b) b.style.display = 'none'; return; }
+  if (!b) { b = document.createElement('div'); b.id = 'apply-job-banner'; b.style.cssText = 'background:#E3F7EE;color:#0A6B4B;border:1.5px solid #1D9E75;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:.88rem;font-weight:700;display:flex;justify-content:space-between;gap:10px;align-items:center'; form.insertBefore(b, form.firstChild); }
+  b.style.display = 'flex'; b.textContent = '';
+  const t = document.createElement('span'); t.textContent = '📌 Applying for: ' + window._applyJob.restaurant + (window._applyJob.position ? ' — ' + window._applyJob.position : '');
+  const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Remove job'); x.style.cssText = 'border:none;background:transparent;font-size:1rem;cursor:pointer;color:inherit';
+  x.onclick = () => { window._applyJob = null; showApplyBanner(); };
+  b.appendChild(t); b.appendChild(x);
+}
+window.applyToJob = (jobId, restaurant, position) => {
+  window._applyJob = jobId ? {id: jobId, restaurant: restaurant || '', position: position || ''} : null;
+  showApplyBanner();
+  if (position) { const sel = document.getElementById('a-position'); if (sel && [...sel.options].some(o => o.value === position || o.text === position)) sel.value = position; }
   switchTab('worker', document.querySelectorAll('.toggle-btn')[1]);
   setTimeout(() => (document.getElementById('apply') || document.body).scrollIntoView({behavior: 'smooth'}), 60);
 };

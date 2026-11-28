@@ -977,10 +977,10 @@ window.obStep2Create = async function() {
   window._obData = {...window._obData, phone, email};
   if (btn) { btn.disabled=true; btn.textContent='Creating your account...'; }
   try {
-    // Check founding count
+    // Create the account first (so the founding-count read is made while signed in)
+    const cred = await createUserWithEmailAndPassword(auth, email, pwd);
     const snap = await getDocs(query(collection(db,'users'), where('plan','==','founding')));
     const plan = snap.docs.length < 3 ? 'founding' : 'trial';
-    const cred = await createUserWithEmailAndPassword(auth, email, pwd);
     await setDoc(doc(db,'users',cred.user.uid), {
       restaurantName: window._obData.restaurantName,
       cuisine: window._obData.cuisine,
@@ -6690,6 +6690,12 @@ function htApplicantCard(a, showActions) {
     grid.innerHTML += '<div style="background:var(--cream);border-radius:9px;padding:9px 11px;"><div style="font-size:0.62rem;font-weight:700;color:var(--ink-muted);margin-bottom:2px;">'+m.label+'</div><div style="font-size:0.78rem;font-weight:600;color:var(--ink);">'+htEsc(m.val)+'</div></div>';
   });
   card.appendChild(grid);
+  if (!isReq && (a.jobRestaurant || a.placedJobLabel)) {
+    const jl = document.createElement('div');
+    jl.style.cssText = 'font-size:0.78rem;font-weight:700;margin-bottom:12px;padding:8px 12px;border-radius:9px;' + (a.placedJobLabel ? 'background:#F5F0FF;color:#5B21B6;' : 'background:#EDFAF4;color:#0A5C3F;');
+    jl.textContent = a.placedJobLabel ? '🍳 Placed at: ' + a.placedJobLabel : '📌 Applied for: ' + a.jobRestaurant + (a.jobPosition ? ' — ' + a.jobPosition : '');
+    card.appendChild(jl);
+  }
 
   // Training notes
   if (a.notes) {
@@ -6734,6 +6740,13 @@ function htApplicantCard(a, showActions) {
     actions.appendChild(callBtn);
   }
 
+  if (!isReq && (a.stage||'applied')!=='placed' && (a.stage||'applied')!=='rejected') {
+    const placeBtn = document.createElement('button');
+    placeBtn.style.cssText='height:34px;padding:0 12px;border-radius:9px;border:1.5px solid #7C3AED;background:#F5F0FF;font-family:var(--font-body);font-size:0.72rem;font-weight:700;cursor:pointer;color:#5B21B6;';
+    placeBtn.textContent='🍳 Place on a job';
+    placeBtn.onclick=()=>htPlaceOnJob(a);
+    actions.appendChild(placeBtn);
+  }
   if (isReq) {
     const pubBtn = document.createElement('button');
     pubBtn.style.cssText='height:34px;padding:0 12px;border-radius:9px;border:1.5px solid #D4920A;background:#FFF4D6;font-family:var(--font-body);font-size:0.72rem;font-weight:700;cursor:pointer;color:#8A5A00;';
@@ -6773,6 +6786,43 @@ function htApplicantCard(a, showActions) {
 const HT_JOB_POSITIONS = ['Line Cook','Prep Cook','Sous Chef','Kitchen Manager','Pastry Cook','Dishwasher','FOH Staff','Multiple Positions'];
 const HT_JOB_TYPES = ['Full-time','Part-time','Weekends','Temporary'];
 
+
+// Adds one filled opening to a job; closes it (removes it from the Hire page) when all openings are filled.
+window.htMarkJobFilled = async function(jobId) {
+  const ref = doc(db,'htJobPosts',jobId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) { showToast('That position no longer exists','error'); return false; }
+  const j = snap.data();
+  const openings = Math.max(1, Number(j.openings||1)), filled = Number(j.filled||0) + 1;
+  const full = filled >= openings;
+  await setDoc(ref, {filled, active: full ? false : (j.active!==false), updatedAt: serverTimestamp()}, {merge:true});
+  showToast(full ? '✅ Position filled — removed from the Hire page' : 'Filled '+filled+' of '+openings);
+  return true;
+};
+
+// Place an applicant on one of the open positions.
+window.htPlaceOnJob = async function(a) {
+  let jobs = [];
+  try { const s = await getDocs(collection(db,'htJobPosts')); jobs = s.docs.map(d=>({id:d.id,...d.data()})).filter(j=>j.active!==false && Number(j.filled||0) < Number(j.openings||1)); }
+  catch(e) { showToast('Could not load positions','error'); return; }
+  if (!jobs.length) { showToast('No open positions. Post one in the Open Positions tab first.','error'); return; }
+  const opts = jobs.map(j=>'<option value="'+htEsc(j.id)+'"'+(j.id===a.jobId?' selected':'')+'>'+htEsc(j.restaurant)+' — '+htEsc(j.position)+' ('+htEsc(Number(j.filled||0))+' of '+htEsc(Number(j.openings||1))+' filled)</option>').join('');
+  const {box, close} = scOverlay(
+    '<div style="font-size:1.05rem;font-weight:800;margin-bottom:2px;">🍳 Place '+htEsc(a.name)+' on a job</div>'
+   +'<div style="font-size:0.78rem;color:var(--ink-muted);margin-bottom:12px;">The position closes automatically on the Hire page when all openings are filled.</div>'
+   +'<label style="'+SC_LAB+'">Position</label><select id="pj-sel" style="'+SC_INP+'">'+opts+'</select>'
+   +'<button id="pj-go" style="width:100%;height:46px;margin-top:16px;border:none;border-radius:12px;background:var(--green);color:#fff;font-family:var(--font-body);font-size:0.9rem;font-weight:800;cursor:pointer;">Place worker</button>');
+  box.querySelector('#pj-go').onclick = async () => {
+    const id = box.querySelector('#pj-sel').value, job = jobs.find(j=>j.id===id);
+    const btn = box.querySelector('#pj-go'); btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      await htMarkJobFilled(id);
+      await setDoc(doc(db,'htApplicants',a.id), {stage:'placed', placedJobId:id, placedJobLabel:(job?job.restaurant+' — '+job.position:''), placedAt:serverTimestamp(), updatedAt:serverTimestamp()}, {merge:true});
+      close(); htRenderTab(document.querySelector('.page-body'));
+    } catch(e) { btn.disabled=false; btn.textContent='Place worker'; showToast('Error: '+(e.message||e),'error'); }
+  };
+};
+
 window.htRenderJobs = async function(el) {
   el.innerHTML = '<div style="text-align:center;padding:24px;"><div class="loading-spinner" style="margin:0 auto;"></div></div>';
   let jobs = [];
@@ -6780,6 +6830,8 @@ window.htRenderJobs = async function(el) {
     const snap = await getDocs(collection(db,'htJobPosts'));
     jobs = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
   } catch(e) { el.innerHTML = '<div style="padding:24px;color:#C62828;font-size:0.85rem;">Could not load positions: '+htEsc(e.message||e)+'</div>'; return; }
+  let priv = {};
+  try { const ps = await getDocs(collection(db,'htJobPrivate')); ps.docs.forEach(d=>{ priv[d.id]=d.data(); }); } catch(e) {}
   el.innerHTML = '';
 
   const draft = window._htJobDraft || {};
@@ -6798,7 +6850,10 @@ window.htRenderJobs = async function(el) {
    +'<div><label style="'+lab+'">Position *</label><select id="hj-pos" style="'+inp+'"><option value="">Select…</option>'+posOpts.map(o=>'<option>'+htEsc(o)+'</option>').join('')+'</select></div>'
    +'<div><label style="'+lab+'">Area</label><input id="hj-area" style="'+inp+'" placeholder="e.g. Silver Spring, MD"></div>'
    +'<div><label style="'+lab+'">Type</label><select id="hj-type" style="'+inp+'">'+HT_JOB_TYPES.map(o=>'<option>'+htEsc(o)+'</option>').join('')+'</select></div>'
-   +'<div><label style="'+lab+'">Pay</label><input id="hj-pay" style="'+inp+'" placeholder="e.g. $18–20/hr"></div>'
+   +'<div><label style="'+lab+'">Openings (workers needed)</label><input id="hj-open" type="number" min="1" max="50" style="'+inp+'"></div>'
+   +'<div><label style="'+lab+'">Hours / schedule (shown publicly)</label><input id="hj-sched" style="'+inp+'" placeholder="e.g. Mon–Fri, 4 PM–11 PM"></div>'
+   +'<div><label style="'+lab+'">Worker pay $/hour (shown publicly)</label><input id="hj-wrate" type="number" step="0.25" min="0" style="'+inp+'" placeholder="e.g. 18"></div>'
+   +'<div><label style="'+lab+'">Restaurant pays $/hour (private)</label><input id="hj-rrate" type="number" step="0.25" min="0" style="'+inp+'" placeholder="only you see this"></div>'
    +'</div>'
    +'<div id="hj-err" style="display:none;color:#C62828;font-size:0.78rem;margin-bottom:10px;"></div>'
    +'<div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="hj-save" style="height:42px;padding:0 22px;border-radius:10px;border:none;background:var(--green);color:#fff;font-family:var(--font-body);font-size:0.85rem;font-weight:700;cursor:pointer;">'+(editing?'Save changes':'Post position')+'</button>'
@@ -6809,7 +6864,10 @@ window.htRenderJobs = async function(el) {
   form.querySelector('#hj-pos').value  = draft.position||'';
   form.querySelector('#hj-area').value = draft.area||'DMV Area';
   form.querySelector('#hj-type').value = draft.type||'Full-time';
-  form.querySelector('#hj-pay').value  = draft.pay||'';
+  form.querySelector('#hj-open').value  = draft.openings||1;
+  form.querySelector('#hj-sched').value = draft.schedule||'';
+  form.querySelector('#hj-wrate').value = draft.workerRate!=null ? draft.workerRate : '';
+  form.querySelector('#hj-rrate').value = (draft.id && priv[draft.id] && priv[draft.id].restaurantRate!=null) ? priv[draft.id].restaurantRate : '';
 
   const rerender = () => { window._htJobDraft = null; htRenderJobs(el); };
   const cancel = form.querySelector('#hj-cancel');
@@ -6817,12 +6875,18 @@ window.htRenderJobs = async function(el) {
   form.querySelector('#hj-save').onclick = async () => {
     const v = id => form.querySelector(id).value.trim();
     const errEl = form.querySelector('#hj-err');
-    const data = { restaurant:v('#hj-rest'), position:v('#hj-pos'), area:v('#hj-area')||'DMV Area', type:v('#hj-type')||'Full-time', pay:v('#hj-pay'), updatedAt:serverTimestamp() };
+    const wrate = parseFloat(v('#hj-wrate')), rrate = parseFloat(v('#hj-rrate'));
+    const data = { restaurant:v('#hj-rest'), position:v('#hj-pos'), area:v('#hj-area')||'DMV Area', type:v('#hj-type')||'Full-time', schedule:v('#hj-sched'), openings:Math.max(1, parseInt(v('#hj-open'))||1), updatedAt:serverTimestamp() };
+    if (!isNaN(wrate) && wrate>0) { data.workerRate = wrate; data.pay = '$'+String(+wrate.toFixed(2))+'/hr'; }
+    else if (!editing) { data.pay = ''; }
     if (!data.restaurant || !data.position) { errEl.style.display='block'; errEl.textContent='Please enter the restaurant and choose a position.'; return; }
+    if (!isNaN(rrate) && !isNaN(wrate) && rrate < wrate && !confirm('The restaurant rate is lower than the worker rate. You would lose money on every hour. Continue?')) return;
     const btn = form.querySelector('#hj-save'); btn.disabled = true; btn.textContent = 'Saving…';
     try {
+      let jobId = draft.id;
       if (editing) { await setDoc(doc(db,'htJobPosts',draft.id), data, {merge:true}); showToast('Position updated'); }
-      else { await addDoc(collection(db,'htJobPosts'), Object.assign({active:true, createdAt:serverTimestamp()}, data)); showToast('Position posted — it is now live on the Hire page'); }
+      else { const ref = await addDoc(collection(db,'htJobPosts'), Object.assign({active:true, filled:0, createdAt:serverTimestamp()}, data)); jobId = ref.id; showToast('Position posted — it is now live on the Hire page'); }
+      if (!isNaN(rrate)) { try { await setDoc(doc(db,'htJobPrivate',jobId), {restaurantRate:rrate, updatedAt:serverTimestamp()}, {merge:true}); } catch(pe) { showToast('Saved, but the restaurant rate could not be stored. Add the htJobPrivate rule in Firebase.', 'error'); } }
       rerender();
     } catch(e) { btn.disabled=false; btn.textContent=editing?'Save changes':'Post position'; errEl.style.display='block'; errEl.textContent='Could not save: '+(e.message||e); }
   };
@@ -6847,10 +6911,14 @@ window.htRenderJobs = async function(el) {
     card.innerHTML =
       '<div style="flex:1;min-width:180px;"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><div style="font-size:0.95rem;font-weight:700;color:var(--ink);">'+htEsc(j.restaurant||'Restaurant')+'</div>'
      +'<span style="font-size:0.62rem;font-weight:800;padding:2px 8px;border-radius:100px;'+(live?'background:#EDFAF4;color:#0A5C3F;border:1px solid #1D9E75;':'background:#F1F1EE;color:#666;border:1px solid #ccc;')+'">'+(live?'● LIVE':'CLOSED')+'</span></div>'
-     +'<div style="font-size:0.78rem;color:var(--ink-muted);margin-top:3px;">'+htEsc(j.position||'')+' · '+htEsc(j.area||'DMV Area')+' · '+htEsc(j.type||'Full-time')+(j.pay?' · <strong style="color:var(--green);">'+htEsc(j.pay)+'</strong>':'')+'</div></div>';
+     +'<div style="font-size:0.78rem;color:var(--ink-muted);margin-top:3px;">'+htEsc(j.position||'')+' · '+htEsc(j.area||'DMV Area')+' · '+htEsc(j.type||'Full-time')+(j.pay?' · <strong style="color:var(--green);">'+htEsc(j.pay)+'</strong>':'')+'</div>'
+     +(j.schedule?'<div style="font-size:0.76rem;color:var(--ink-muted);margin-top:2px;">🕒 '+htEsc(j.schedule)+'</div>':'')
+     +'<div style="font-size:0.74rem;margin-top:4px;"><span style="font-weight:700;color:'+(Number(j.filled||0)>=Number(j.openings||1)?'#7C3AED':'#0A5C3F')+';">Filled '+htEsc(Number(j.filled||0))+' of '+htEsc(Number(j.openings||1))+'</span>'
+     +(priv[j.id]&&priv[j.id].restaurantRate!=null&&j.workerRate!=null?' · <span style="color:var(--ink-muted);">Restaurant $'+htEsc(Number(priv[j.id].restaurantRate).toFixed(2))+'/h · margin <b>$'+htEsc((Number(priv[j.id].restaurantRate)-Number(j.workerRate)).toFixed(2))+'/h</b></span>':'')+'</div></div>';
     const acts = document.createElement('div');
     acts.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
     const mk = (txt, css, fn) => { const b=document.createElement('button'); b.style.cssText='height:34px;padding:0 12px;border-radius:9px;font-family:var(--font-body);font-size:0.72rem;font-weight:700;cursor:pointer;'+css; b.textContent=txt; b.onclick=fn; acts.appendChild(b); };
+    if (live) mk('✅ Filled one','border:none;background:#EDFAF4;color:#0A5C3F;border:1.5px solid #1D9E75;', async()=>{ await htMarkJobFilled(j.id); htRenderJobs(el); });
     mk(live?'Close':'Reopen','border:1.5px solid var(--border);background:transparent;color:var(--ink-muted);', async()=>{ await setDoc(doc(db,'htJobPosts',j.id),{active:!live,updatedAt:serverTimestamp()},{merge:true}); showToast(live?'Position closed':'Position is live again'); htRenderJobs(el); });
     mk('Edit','border:1.5px solid var(--border);background:transparent;color:var(--ink-muted);', ()=>{ window._htJobDraft=Object.assign({},j); htRenderJobs(el); window.scrollTo({top:0,behavior:'smooth'}); });
     mk('🗑️','border:none;background:#FFF0F0;color:#E53935;width:34px;padding:0;', async()=>{ if(!confirm('Delete this position?'))return; await deleteDoc(doc(db,'htJobPosts',j.id)); showToast('Deleted'); htRenderJobs(el); });
@@ -6923,6 +6991,16 @@ window.htRenderShifts = async function(el) {
     el.innerHTML = '<div style="padding:24px;color:#C62828;font-size:0.85rem;line-height:1.6;">Could not load shifts: ' + htEsc(e.message || e) + '<br><br>If this says "permission", add the shift rules to Firestore (file: firestore-shift-rules.txt) and press Publish.</div>';
     return;
   }
+  // Open shifts whose end time has passed: remove from the Hire page automatically
+  {
+    const endMs = s => { const [y,m,d] = String(s.date||'').split('-').map(Number); const [sh,sm] = String(s.start||'0:0').split(':').map(Number); const [eh,em] = String(s.end||'0:0').split(':').map(Number); const st = new Date(y,(m||1)-1,d||1,sh||0,sm||0); let e = new Date(y,(m||1)-1,d||1,eh||0,em||0); if (e <= st) e = new Date(e.getTime()+864e5); return e.getTime(); };
+    for (const s of shifts) {
+      if (s.status === 'open' && endMs(s) < Date.now()) {
+        s.status = 'expired';
+        try { await setDoc(doc(db,'htShifts',s.id), {status:'expired'}, {merge:true}); await deleteDoc(doc(db,'htOpenShifts',s.id)); } catch(e) {}
+      }
+    }
+  }
   el.innerHTML = '';
   const redraw = () => htRenderShifts(el);
   const hoursOf = s => { const w = W[s.workerKey]; return s.finalHours != null ? Number(s.finalHours) : (w && w.hoursWorked != null ? Number(w.hoursWorked) : null); };
@@ -6954,7 +7032,7 @@ window.htRenderShifts = async function(el) {
   const needsPay = shifts.filter(unpaid).sort(byDate);
   const open = shifts.filter(s => s.status === 'open').sort(byDate);
   const upcoming = shifts.filter(s => s.status === 'assigned' && !isDone(s)).sort(byDate);
-  const closed = shifts.filter(s => (s.status === 'assigned' && isDone(s) && s.ownerPaid && s.workerPaid) || s.status === 'cancelled').sort((a, b) => byDate(b, a)).slice(0, 15);
+  const closed = shifts.filter(s => (s.status === 'assigned' && isDone(s) && s.ownerPaid && s.workerPaid) || s.status === 'cancelled' || s.status === 'expired').sort((a, b) => byDate(b, a)).slice(0, 15);
 
   if (!shifts.length) {
     const empty = document.createElement('div');
@@ -7077,8 +7155,8 @@ window.htRenderShifts = async function(el) {
   section('📁 Closed & cancelled (latest)', closed, s => {
     const c = cardBase(s);
     c.style.opacity = '0.75';
-    if (s.status === 'cancelled') {
-      line(c, '🚫 Cancelled');
+    if (s.status === 'cancelled' || s.status === 'expired') {
+      line(c, s.status === 'expired' ? '⌛ Expired — nobody was assigned' : '🚫 Cancelled');
       sBtn(actRow(c), '🗑️ Remove', 'border:none;background:#FFF0F0;color:#E53935;', async () => { if (!confirm('Delete this record?')) return; await deleteDoc(doc(db, 'htShifts', s.id)); redraw(); });
     } else {
       const h = hoursOf(s) || 0;
