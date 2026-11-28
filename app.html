@@ -6966,9 +6966,46 @@ const scClock = ms => ms ? new Date(ms).toLocaleTimeString('en-US', {hour: 'nume
 const scLocalDate = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 async function scGeocode(addr) {
-  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=' + encodeURIComponent(addr));
-  const j = await r.json();
-  return j && j.length ? {lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name} : null;
+  const raw = String(addr || '').trim();
+  // 1) Coordinates pasted from Google Maps (right-click → click the numbers), e.g. 38.8798, -77.1742
+  const cm = raw.match(/^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/);
+  if (cm) return {lat: +cm[1], lng: +cm[2], label: 'Exact coordinates ' + cm[1] + ', ' + cm[2], approx: false};
+  // Clean the text: no stray periods, commas between street / city / state ZIP
+  let clean = raw.replace(/\./g, ' ').replace(/\s+/g, ' ').replace(/,\s*,/g, ',').trim();
+  const m = clean.match(/^(.*?)[,\s]+([A-Za-z][A-Za-z .'-]*?)[,\s]+([A-Za-z]{2})\s+(\d{5})(?:-\d{4})?$/);
+  const street = m ? m[1].replace(/,$/, '').trim() : '';
+  const city = m ? m[2].trim() : '', state = m ? m[3].toUpperCase() : '', zip = m ? m[4] : '';
+  const abbr = {Ln: 'Lane', St: 'Street', Ave: 'Avenue', Rd: 'Road', Dr: 'Drive', Blvd: 'Boulevard', Ct: 'Court', Pl: 'Place', Pkwy: 'Parkway', Hwy: 'Highway', Ter: 'Terrace', Cir: 'Circle'};
+  const expand = t => t.replace(/\b(Ln|St|Ave|Rd|Dr|Blvd|Ct|Pl|Pkwy|Hwy|Ter|Cir)\b/gi, w => abbr[w[0].toUpperCase() + w.slice(1).toLowerCase()] || w);
+  const pick = j => j && j.length ? {lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name} : null;
+  const nom = async params => {
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&' + params);
+      return pick(await r.json());
+    } catch (e) { return null; }
+  };
+  const q = t => 'q=' + encodeURIComponent(t);
+  const tries = [q(clean)];
+  if (m) {
+    tries.push('street=' + encodeURIComponent(street) + '&city=' + encodeURIComponent(city) + '&state=' + encodeURIComponent(state) + '&postalcode=' + zip);
+    tries.push('street=' + encodeURIComponent(expand(street)) + '&city=' + encodeURIComponent(city) + '&state=' + encodeURIComponent(state) + '&postalcode=' + zip);
+    tries.push(q(street + ', ' + city + ', ' + state + ' ' + zip));
+    tries.push(q(expand(street) + ', ' + city + ', ' + state));
+  } else { tries.push(q(expand(clean))); }
+  for (const t of tries) { const g = await nom(t); if (g) return Object.assign(g, {approx: false}); }
+  // Second map service
+  try {
+    const r = await fetch('https://photon.komoot.io/api/?limit=1&lang=en&q=' + encodeURIComponent(m ? expand(street) + ', ' + city + ', ' + state + ' ' + zip : clean));
+    const j = await r.json(); const f = j && j.features && j.features[0];
+    if (f && f.geometry) { const p = f.properties || {}; return {lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], label: [p.housenumber, p.street || p.name, p.city, p.state, p.postcode].filter(Boolean).join(' '), approx: !p.housenumber}; }
+  } catch (e) {}
+  // Last resort: the street without the house number (approximate)
+  if (m) {
+    const st = street.replace(/^\d+[A-Za-z]?\s+/, '');
+    const g = await nom('street=' + encodeURIComponent(st) + '&city=' + encodeURIComponent(city) + '&state=' + encodeURIComponent(state) + '&postalcode=' + zip) || await nom(q(city + ', ' + state + ' ' + zip));
+    if (g) return Object.assign(g, {approx: true});
+  }
+  return null;
 }
 async function scGetTerms() {
   try {
@@ -7218,8 +7255,8 @@ function scShiftModal(done) {
     const btn = $('#sf-save'); btn.disabled = true; btn.textContent = 'Finding the address…';
     try {
       const g = await scGeocode(d.address);
-      if (!g) { btn.disabled = false; btn.textContent = 'Post shift'; return fail('Could not find that address on the map. Add the city, state and ZIP code and try again.'); }
-      if (!confirm('Found this place:\n\n' + g.label + '\n\nIs this the right restaurant location?')) { btn.disabled = false; btn.textContent = 'Post shift'; return; }
+      if (!g) { btn.disabled = false; btn.textContent = 'Post shift'; return fail('Could not find that address. In Google Maps, right-click the restaurant, click the two numbers at the top (like 38.8798, -77.1742), and paste them into the Street address box.'); }
+      if (!confirm((g.approx ? '⚠️ APPROXIMATE — could not pin the exact building, only the street/area. The GPS check for clock-in will be off by up to a few blocks. For an exact pin, paste the coordinates from Google Maps instead (right-click the spot → click the numbers).\n\n' : 'Found this place:\n\n') + g.label + '\n\nIs this the right restaurant location?')) { btn.disabled = false; btn.textContent = 'Post shift'; return; }
       const id = doc(collection(db, 'htShifts')).id;
       await setDoc(doc(db, 'htShifts', id), Object.assign({}, d, {lat: g.lat, lng: g.lng, status: 'open', createdAt: serverTimestamp()}));
       await setDoc(doc(db, 'htOpenShifts', id), {restaurant: d.restaurant, position: d.position, area: d.area, date: d.date, start: d.start, end: d.end, pay: d.rate, createdAt: serverTimestamp()});
