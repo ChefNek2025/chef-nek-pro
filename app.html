@@ -6448,7 +6448,7 @@ async function renderHireTrain(main, userData) {
   window._htTab = window._htTab || 'pipeline';
   const tabBar = document.createElement('div');
   tabBar.style.cssText = 'display:flex;gap:6px;margin-bottom:20px;flex-wrap:wrap;';
-  [{id:'pipeline',label:'🔄 Pipeline'},{id:'certified',label:'✅ Certified'},{id:'placed',label:'🍳 Placed'},{id:'training',label:'📅 Training Schedule'},{id:'jobs',label:'💼 Open Positions'},{id:'shifts',label:'🗓️ Shift Cover'},{id:'reviews',label:'⭐ Reviews'}].forEach(t=>{
+  [{id:'pipeline',label:'🔄 Pipeline'},{id:'certified',label:'✅ Certified'},{id:'placed',label:'🍳 Placed'},{id:'training',label:'📅 Training Schedule'},{id:'materials',label:'📚 Training Materials'},{id:'jobs',label:'💼 Open Positions'},{id:'shifts',label:'🗓️ Shift Cover'},{id:'reviews',label:'⭐ Reviews'}].forEach(t=>{
     const btn = document.createElement('button');
     btn.id = 'ht-tab-'+t.id;
     btn.style.cssText = 'height:38px;padding:0 14px;border-radius:10px;border:1.5px solid var(--border);font-family:var(--font-body);font-size:0.78rem;font-weight:600;cursor:pointer;white-space:nowrap;'
@@ -6467,7 +6467,7 @@ async function renderHireTrain(main, userData) {
 }
 
 async function htRenderTab(body) {
-  [{id:'pipeline'},{id:'certified'},{id:'placed'},{id:'training'},{id:'jobs'},{id:'shifts'},{id:'reviews'}].forEach(t=>{
+  [{id:'pipeline'},{id:'certified'},{id:'placed'},{id:'training'},{id:'materials'},{id:'jobs'},{id:'shifts'},{id:'reviews'}].forEach(t=>{
     const btn = document.getElementById('ht-tab-'+t.id);
     if (!btn) return;
     btn.style.background  = window._htTab===t.id?'var(--ink)':'transparent';
@@ -6477,6 +6477,7 @@ async function htRenderTab(body) {
   const el = document.getElementById('ht-content');
   if (!el) return;
   el.innerHTML = '<div style="text-align:center;padding:24px;"><div class="loading-spinner" style="margin:0 auto;"></div></div>';
+  if (window._htTab==='materials') { htRenderMaterials(el); return; }
   if (window._htTab==='jobs') { await htRenderJobs(el); return; }
   if (window._htTab==='shifts') { await htRenderShifts(el); return; }
   const snap = await getDocs(collection(db,'htApplicants'));
@@ -6487,6 +6488,25 @@ async function htRenderTab(body) {
   else if (window._htTab==='placed') htRenderPlaced(el, all);
   else if (window._htTab==='training') htRenderTrainingSchedule(el, all);
   else if (window._htTab==='reviews') await htRenderReviews(el);
+}
+
+
+function htRenderMaterials(el) {
+  const decks = [
+    {icon:'🎓', name:'Chef Nek Certified: Online Curriculum', desc:'4 Zoom sessions x 2 hours. 43 slides with your full spoken script in the speaker notes.', file:'/training/Chef-Nek-Certified-Online-Curriculum.pptx', type:'PowerPoint'},
+    {icon:'📊', name:'Chef Nek Pro: Platform Presentation', desc:'29 slides explaining the platform, the hire page and Born to Kitchen, with full speaker script.', file:'/training/Chef-Nek-Pro-Platform-Presentation.pptx', type:'PowerPoint'}
+  ];
+  const imgs = [
+    ['Fridge storage order','chefnek-fridge.png'],['Three-compartment sink','chefnek-sink.png'],['Handwashing steps','chefnek-hands.png'],['Cooling hot food','chefnek-cooling.png'],['Prep station setup','chefnek-station.png']
+  ];
+  const card = 'background:var(--surface,#fff);border:1.5px solid var(--border);border-radius:14px;padding:16px;';
+  let h = '<div style="font-size:0.82rem;color:var(--ink-muted);margin-bottom:16px;">Your trainer materials. Tap a file to download. Open the PowerPoint in PowerPoint or Keynote and view <b>Notes</b> to see the full script.</div>';
+  h += '<div style="font-weight:800;font-size:0.95rem;margin-bottom:10px;">PowerPoints</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:26px;">';
+  decks.forEach(d=>{ h += '<div style="'+card+'"><div style="font-size:1.8rem;">'+d.icon+'</div><div style="font-weight:700;margin:6px 0 4px;">'+d.name+'</div><div style="font-size:0.78rem;color:var(--ink-muted);margin-bottom:12px;">'+d.desc+'</div><a href="'+d.file+'" download style="display:inline-block;height:38px;line-height:38px;padding:0 16px;border-radius:10px;background:linear-gradient(135deg,#1D9E75,#16856A);color:#fff;font-weight:700;font-size:0.8rem;text-decoration:none;">Download '+d.type+'</a></div>'; });
+  h += '</div><div style="font-weight:800;font-size:0.95rem;margin-bottom:10px;">Class diagrams (share on screen in Zoom)</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">';
+  imgs.forEach(i=>{ const u='/training/'+i[1]; h += '<div style="'+card+'padding:10px;"><a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="'+i[0]+'" loading="lazy" style="width:100%;border-radius:8px;border:1px solid var(--border);display:block;"></a><div style="font-weight:700;font-size:0.82rem;margin:8px 0 6px;">'+i[0]+'</div><a href="'+u+'" download style="font-size:0.78rem;font-weight:700;color:#16856A;text-decoration:none;">Download image</a></div>'; });
+  h += '</div>';
+  el.innerHTML = h;
 }
 
 async function htRenderReviews(el) {
