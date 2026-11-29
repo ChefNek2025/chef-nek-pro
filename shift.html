@@ -107,12 +107,29 @@ const view = html => { $app.innerHTML = html; };
 
 let D = null;
 
+/* ── confirmation window: both sides must accept before the shift starts ── */
+const CONFIRM_HOURS = 2;
+function confirmDeadline(d) {
+  const st = shiftTimes(d).s.getTime();
+  let dl = st - CONFIRM_HOURS * 3600000;
+  const c = d.createdAt && (d.createdAt.toMillis ? d.createdAt.toMillis() : (d.createdAt.seconds ? d.createdAt.seconds * 1000 : 0));
+  if (c && c > dl) dl = st;               // assigned late: allowed until the shift starts
+  return dl;
+}
+const closedCard = who => '<div class="card center"><div class="big">⌛</div><h1>Confirmation window closed</h1><p class="sub">'
+  + (who === 'worker' ? 'The restaurant did not confirm in time, so this shift is not confirmed. Chef Nek will contact you.' : 'This shift was not confirmed in time, so it cannot be accepted now. Please call Chef Nek.')
+  + '</p></div>';
+const waitCard = (d, who, line) => '<div class="card"><span class="badge b-wait">Waiting</span><h1>' + esc(line) + '</h1><p class="sub">'
+  + (who === 'worker' ? 'You will be able to clock in once the restaurant owner accepts. This page updates by itself, or tap Refresh.' : 'You will be able to confirm once the worker accepts. This page updates by itself, or tap Refresh.')
+  + '</p>' + summary(d, who) + '<button class="btn ghost" id="refresh">↻ Refresh</button></div>';
+const bindRefresh = () => { const rf = document.getElementById('refresh'); if (rf) rf.onclick = load; setTimeout(() => { if (document.getElementById('refresh')) load(); }, 45000); };
+
 async function load() {
   if (!MODE) return view('<div class="card center"><div class="big">🔗</div><h1>Open your shift link</h1><p class="sub">This page needs the personal link Chef Nek sent you.</p></div>');
   try { D = await api.get(COL, KEY); }
   catch (e) { return view('<div class="card center"><div class="big">⚠️</div><h1>Could not load</h1><p class="sub">Check your internet and refresh. If it keeps happening, call Chef Nek.</p></div>'); }
   if (!D) return view('<div class="card center"><div class="big">🔗</div><h1>Link not found</h1><p class="sub">This link is not valid or was removed. Ask Chef Nek for a new one.</p></div>');
-  MODE === 'worker' ? renderWorker() : renderOwner();
+  MODE === 'worker' ? await renderWorker() : renderOwner();
 }
 
 function summary(d, who) {
@@ -136,24 +153,25 @@ function agreementHtml(title, text, btnLabel) {
     + '<div class="err" id="err"></div>'
     + '<button class="btn" id="accept">' + esc(btnLabel) + '</button>';
 }
-function bindAgreement(extra) {
+function bindAgreement(extra, pre) {
   document.getElementById('accept').onclick = async () => {
     const name = document.getElementById('aname').value.trim();
     if (!document.getElementById('agree').checked) return setErr('err', 'Please tick the box to agree.');
     if (name.length < 3) return setErr('err', 'Please type your full name.');
     const btn = document.getElementById('accept'); btn.disabled = true; btn.textContent = 'Saving…';
-    try { await api.update(COL, KEY, Object.assign({status: 'agreed', agreedAt: Date.now(), agreedName: name}, extra || {})); await load(); }
+    try { if (pre) await pre(); await api.update(COL, KEY, Object.assign({status: 'agreed', agreedAt: Date.now(), agreedName: name}, extra || {})); await load(); }
     catch (e) { btn.disabled = false; btn.textContent = 'Try again'; setErr('err', 'Could not save. Check your internet and try again.'); }
   };
 }
 
 /* ── WORKER ───────────────────────────────────────────────────── */
-function renderWorker() {
+async function renderWorker() {
   const d = D, st = d.status || 'assigned';
   if (st === 'cancelled') return view('<div class="card center"><div class="big">🚫</div><h1>Shift cancelled</h1><p class="sub">This shift was cancelled. Chef Nek will contact you.</p></div>');
+  if (st === 'assigned' && d.gate && Date.now() > confirmDeadline(d)) return view(closedCard('worker'));
   if (st === 'assigned') {
     return view('<div class="card"><span class="badge b-wait">New shift offer</span><h1>Hi ' + esc((d.workerName || '').split(' ')[0]) + ' 👋</h1><p class="sub">Chef Nek picked you for this shift.</p>' + summary(d, 'worker') + '</div>'
-      + '<div class="card">' + agreementHtml('Shift rules', d.rulesText || '', 'Accept this shift') + '</div>'), bindAgreement();
+      + '<div class="card">' + agreementHtml('Shift rules', d.rulesText || '', 'Accept this shift') + '</div>'), bindAgreement(null, d.ownerKey && d.gate ? () => api.update('htShiftO', d.ownerKey, {workerStatus: 'agreed', updatedAt: Date.now()}) : null);
   }
   if (st === 'completed') {
     const ci = d.clockIn || {}, co = d.clockOut || {};
@@ -162,8 +180,18 @@ function renderWorker() {
       + '<p class="note center">Chef Nek will pay you by Zelle or cash after the restaurant confirms your hours.</p>');
   }
   if (st === 'working') return renderWorking();
-  // agreed
+  // agreed — the restaurant owner must also have accepted before clock-in
   const {s, e} = shiftTimes(d);
+  if (d.gate && d.ownerKey) {
+    let o = null, failed = false;
+    try { o = await api.get('htShiftO', d.ownerKey); } catch (_) { failed = true; }
+    if (failed) return view('<div class="card center"><div class="big">⚠️</div><h1>Could not check</h1><p class="sub">Check your internet and tap Refresh.</p><button class="btn ghost" id="refresh">↻ Refresh</button></div>'), bindRefresh();
+    if (o && o.status === 'cancelled') return view('<div class="card center"><div class="big">🚫</div><h1>Shift cancelled</h1><p class="sub">The restaurant cancelled this shift. Chef Nek will contact you.</p></div>');
+    if (!o || o.status !== 'agreed') {
+      if (Date.now() > confirmDeadline(d)) return view(closedCard('worker'));
+      return view(waitCard(d, 'worker', 'Waiting for the restaurant')), bindRefresh();
+    }
+  }
   view('<div class="card"><span class="badge b-go">Accepted ✓</span><h1>Your shift</h1>' + summary(d, 'worker') + '</div>'
     + '<div class="card"><h1>Clock in</h1><p class="sub">Clock-in opens when you are at the restaurant, from 60 minutes before your start time.</p>'
     + '<div class="dist" id="dist"></div><div class="err" id="err"></div>'
@@ -175,6 +203,7 @@ function renderWorker() {
   const startOpens = s.getTime() - 60 * 60000;
   const doClockIn = async (flag, note) => {
     const now = Date.now();
+    if (d.gate && d.ownerKey) { try { const o = await api.get('htShiftO', d.ownerKey); if (!o || o.status !== 'agreed') return load(); } catch (_) { return setErr('err', 'Could not check the restaurant confirmation. Check your internet and try again.'); } }
     if (now < startOpens) return setErr('err', 'Clock-in opens at ' + new Date(startOpens).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + '.');
     if (now > e.getTime() + 2 * 3600000) return setErr('err', 'This shift time has passed. Please call Chef Nek.');
     const ci = {ts: now, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, acc: pos ? pos.acc : null, dist: pos ? pos.dist : null, flagged: !!flag, note: note || ''};
@@ -232,6 +261,12 @@ function renderWorking() {
 function renderOwner() {
   const d = D, st = d.status || 'assigned';
   if (st === 'cancelled') return view('<div class="card center"><div class="big">🚫</div><h1>Shift cancelled</h1><p class="sub">This shift was cancelled.</p></div>');
+  const workerIn = ['agreed', 'working', 'completed'].includes(d.workerStatus || '');
+  if (st === 'assigned' && d.gate && !workerIn) {
+    if (Date.now() > confirmDeadline(d)) return view(closedCard('owner'));
+    return view(waitCard(d, 'owner', 'Waiting for the worker to accept')), bindRefresh();
+  }
+  if (st === 'assigned' && d.gate && Date.now() > confirmDeadline(d)) return view(closedCard('owner'));
   if (st === 'assigned') {
     return view('<div class="card"><span class="badge b-wait">Shift to confirm</span><h1>Hello ' + esc((d.ownerName || '').split(' ')[0] || 'there') + '</h1><p class="sub">Chef Nek Pro is sending a worker to your restaurant.</p>' + summary(d, 'owner') + '</div>'
       + '<div class="card">' + agreementHtml('Restaurant terms', d.termsText || '', 'Accept & confirm shift') + '</div>'), bindAgreement();
