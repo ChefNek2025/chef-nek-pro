@@ -7175,6 +7175,7 @@ window.htRenderShifts = async function(el) {
     if (w.status === 'agreed') ws = '✅ ' + htEsc(w.agreedName || s.workerName) + ' accepted the rules (' + htEsc(scClock(w.agreedAt)) + ')';
     if (w.status === 'working') ws = '🟢 <b>' + htEsc(s.workerName) + ' clocked in at ' + htEsc(scClock(ci.ts)) + '</b>' + (ci.flagged ? ' · <span style="color:#B8730A;font-weight:700;">⚠️ flagged: ' + htEsc(ci.note || 'location check') + '</span>' : (ci.dist != null ? ' · ' + htEsc(ci.dist) + ' m from site' : ''));
     line(c, ws);
+    if (o.workerStatus === 'arrived') line(c, o.metWorker ? '🤝 Arrived · owner/manager confirmed they met the worker' : '📍 Worker arrived — waiting for the owner/manager to confirm they met', o.metWorker ? 'color:#0A5C3F;font-weight:600;' : 'color:#B8730A;font-weight:600;');
     line(c, 'Owner: ' + (o.status === 'agreed' ? '✅ ' + htEsc(o.agreedName || s.ownerName) + ' accepted the terms' : '⏳ not accepted yet'));
     {
       // Both sides must accept before the shift starts (2-hour cut-off; warn from 24 hours out)
@@ -7226,7 +7227,7 @@ async function scAssign(s, a) {
   const terms = await scGetTerms();
   const wk = scKey(), ok = scKey();
   const base = {restaurant: s.restaurant, position: s.position, date: s.date, start: s.start, end: s.end, address: s.address, shiftId: s.id};
-  await setDoc(doc(db, 'htShiftW', wk), Object.assign({}, base, {lat: s.lat, lng: s.lng, radius: s.radius || 150, rate: Number(s.rate), workerName: a.name, rulesText: terms.rulesText, rulesVersion: terms.version, status: 'assigned', gate: true, ownerKey: ok, createdAt: serverTimestamp()}));
+  await setDoc(doc(db, 'htShiftW', wk), Object.assign({}, base, {lat: s.lat, lng: s.lng, radius: s.radius || 150, rate: Number(s.rate), workerName: a.name, ownerName: s.ownerName || '', rulesText: terms.rulesText, rulesVersion: terms.version, status: 'assigned', gate: true, ownerKey: ok, createdAt: serverTimestamp()}));
   await setDoc(doc(db, 'htShiftO', ok), Object.assign({}, base, {restaurantRate: Number(s.restaurantRate), workerName: a.name, ownerName: s.ownerName || '', termsText: terms.termsText, termsVersion: terms.version, status: 'assigned', gate: true, workerStatus: 'scheduled', createdAt: serverTimestamp()}));
   await setDoc(doc(db, 'htShifts', s.id), {status: 'assigned', workerName: a.name, workerPhone: a.phone, workerEmail: a.email || '', workerKey: wk, ownerKey: ok, rulesVersion: terms.version, termsVersion: terms.version, assignedAt: serverTimestamp()}, {merge: true});
   await deleteDoc(doc(db, 'htOpenShifts', s.id)).catch(() => {});

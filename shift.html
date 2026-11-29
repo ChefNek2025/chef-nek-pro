@@ -197,22 +197,54 @@ async function renderWorker() {
     + (Date.now() < s.getTime() - 60 * 60000 ? '<div class="dist" style="color:var(--amber)">⏰ Clock-in opens ' + esc(new Date(s.getTime() - 60 * 60000).toLocaleDateString('en-US', {weekday: 'long'}) + ' at ' + new Date(s.getTime() - 60 * 60000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})) + '. Come back to this page then.</div>' : '')
     + '<div class="dist" id="dist"></div><div class="err" id="err"></div>'
     + '<button class="btn" id="arrive">📍 I\'ve arrived — check my location</button>'
+    + '<div id="meet" style="display:none"><div class="dist" id="meetmsg"></div><button class="btn ghost" id="meetrf">↻ Check again</button></div>'
     + '<button class="btn" id="clockin" style="display:none">🟢 Clock In</button>'
-    + '<div id="fallback" style="display:none"><label for="why">Can\'t clock in? Tell Chef Nek why</label><textarea id="why" placeholder="Example: GPS is not working inside the building"></textarea><button class="btn ghost" id="clockinNote">Clock in anyway (Chef Nek will review)</button></div></div>'
+    + '<div id="fallback" style="display:none"><label for="why" id="whylab">Can\'t clock in? Tell Chef Nek why</label><textarea id="why" placeholder="Example: GPS is not working inside the building"></textarea><button class="btn ghost" id="clockinNote">Clock in anyway (Chef Nek will review)</button></div></div>'
     + '<p class="note center">Keep this page. Come back to it at the restaurant and when your shift ends.</p>');
   let pos = null;
   const startOpens = s.getTime() - 60 * 60000;
   const doClockIn = async (flag, note) => {
     const now = Date.now();
-    if (d.gate && d.ownerKey) { try { const o = await api.get('htShiftO', d.ownerKey); if (!o || o.status !== 'agreed') return load(); } catch (_) { return setErr('err', 'Could not check the restaurant confirmation. Check your internet and try again.'); } }
+    let metOwner = false;
+    if (d.gate && d.ownerKey) {
+      try {
+        const o = await api.get('htShiftO', d.ownerKey);
+        if (!o || o.status !== 'agreed') return load();
+        metOwner = !!o.metWorker;
+        if (!flag && !metOwner) return setErr('err', 'Please talk to the owner or manager first. Clock In unlocks when they confirm they met you.');
+      } catch (_) { return setErr('err', 'Could not check the restaurant confirmation. Check your internet and try again.'); }
+    }
     if (now < startOpens) return setErr('err', 'Clock-in opens at ' + new Date(startOpens).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + '.');
     if (now > e.getTime() + 2 * 3600000) return setErr('err', 'This shift time has passed. Please call Chef Nek.');
-    const ci = {ts: now, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, acc: pos ? pos.acc : null, dist: pos ? pos.dist : null, flagged: !!flag, note: note || ''};
+    const ci = {ts: now, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, acc: pos ? pos.acc : null, dist: pos ? pos.dist : null, flagged: !!flag, note: note || '', metOwner};
     try {
       await api.update('htShiftW', KEY, {status: 'working', clockIn: ci});
       if (d.ownerKey) { try { await api.update('htShiftO', d.ownerKey, {workerStatus: 'working', clockIn: {ts: ci.ts, flagged: ci.flagged}}); } catch (_) {} }
       await load();
     } catch (er) { setErr('err', 'Could not clock in. Check your internet and try again.'); }
+  };
+  const who = d.ownerName || 'the owner or manager', first = String(d.workerName || 'the worker').split(' ')[0];
+  const startMeet = async () => {
+    try { await api.update('htShiftO', d.ownerKey, {workerStatus: 'arrived', updatedAt: Date.now()}); } catch (_) {}
+    const meet = document.getElementById('meet'), msg = document.getElementById('meetmsg'), fb = document.getElementById('fallback');
+    meet.style.display = 'block'; fb.style.display = 'block';
+    document.getElementById('whylab').textContent = "Owner can't confirm? Tell Chef Nek who you talked to";
+    document.getElementById('why').placeholder = 'Example: I talked to Manager John at the front desk';
+    msg.style.color = 'var(--amber)';
+    msg.innerHTML = '👋 <b>Next: talk to ' + esc(who) + '.</b><br>Find them, say hello, and ask them to tap <b>"I met ' + esc(first) + '"</b> on their phone. Clock In unlocks as soon as they confirm.';
+    let poll = null;
+    const check = async () => {
+      try {
+        const o = await api.get('htShiftO', d.ownerKey);
+        if (o && o.metWorker) {
+          clearInterval(poll); meet.style.display = 'none'; fb.style.display = 'none';
+          const el = document.getElementById('dist'); el.innerHTML = '✅ ' + esc(who) + ' confirmed they met you. You can clock in now.'; el.style.color = 'var(--green)';
+          document.getElementById('clockin').style.display = 'block';
+        }
+      } catch (_) {}
+    };
+    check(); poll = setInterval(() => { if (!document.getElementById('meet')) return clearInterval(poll); check(); }, 6000);
+    document.getElementById('meetrf').onclick = check;
   };
   document.getElementById('arrive').onclick = async function () {
     setErr('err', ''); this.disabled = true; this.textContent = 'Checking location…';
@@ -223,7 +255,7 @@ async function renderWorker() {
       pos = Object.assign({}, p, {dist});
       const ok = Math.max(0, dist - p.acc) <= radius;
       const el = document.getElementById('dist');
-      if (ok) { el.innerHTML = '✅ You are at the restaurant (' + dist + ' m away)'; el.style.color = 'var(--green)'; this.style.display = 'none'; document.getElementById('clockin').style.display = 'block'; document.getElementById('fallback').style.display = 'none'; }
+      if (ok) { el.innerHTML = '✅ You are at the restaurant (' + dist + ' m away)'; el.style.color = 'var(--green)'; this.style.display = 'none'; if (d.gate && d.ownerKey) startMeet(); else { document.getElementById('clockin').style.display = 'block'; document.getElementById('fallback').style.display = 'none'; } }
       else { el.innerHTML = '📍 You are about ' + dist + ' m from the restaurant. Move closer, then try again.'; el.style.color = 'var(--amber)'; this.disabled = false; this.textContent = '📍 Check my location again'; document.getElementById('fallback').style.display = 'block'; }
     } catch (er) { setErr('err', er.message); this.disabled = false; this.textContent = '📍 Try again'; document.getElementById('fallback').style.display = 'block'; }
   };
@@ -262,7 +294,7 @@ function renderWorking() {
 function renderOwner() {
   const d = D, st = d.status || 'assigned';
   if (st === 'cancelled') return view('<div class="card center"><div class="big">🚫</div><h1>Shift cancelled</h1><p class="sub">This shift was cancelled.</p></div>');
-  const workerIn = ['agreed', 'working', 'completed'].includes(d.workerStatus || '');
+  const workerIn = ['agreed', 'arrived', 'working', 'completed'].includes(d.workerStatus || '');
   if (st === 'assigned' && d.gate && !workerIn) {
     if (Date.now() > confirmDeadline(d)) return view(closedCard('owner'));
     return view(waitCard(d, 'owner', 'Waiting for the worker to accept')), bindRefresh();
@@ -273,12 +305,17 @@ function renderOwner() {
       + '<div class="card">' + agreementHtml('Restaurant terms', d.termsText || '', 'Accept & confirm shift') + '</div>'), bindAgreement();
   }
   const ws = d.workerStatus || 'scheduled', ci = d.clockIn || {}, co = d.clockOut || {};
-  let live = ws === 'completed' ? '<span class="badge b-done">Shift finished</span>' : ws === 'working' ? '<span class="badge b-go">Worker on site</span>' : '<span class="badge b-wait">Scheduled</span>';
+  let live = ws === 'completed' ? '<span class="badge b-done">Shift finished</span>' : ws === 'working' ? '<span class="badge b-go">Worker on site</span>' : ws === 'arrived' ? '<span class="badge b-go">Worker arrived</span>' : '<span class="badge b-wait">Scheduled</span>';
   let html = '<div class="card">' + live + '<h1>Your shift</h1>' + summary(d, 'owner')
     + '<div class="row"><span>Worker arrived</span><span>' + esc(ci.ts ? clockTxt(ci.ts) : 'Not yet') + '</span></div>'
     + '<div class="row"><span>Worker left</span><span>' + esc(co.ts ? clockTxt(co.ts) : '—') + '</span></div>'
     + (ws === 'completed' ? '<div class="row"><span>Hours worked</span><span>' + esc(Number(d.hoursWorked || 0).toFixed(2)) + ' h</span></div><div class="row"><span>Amount due</span><span>$' + esc((Number(d.hoursWorked || 0) * Number(d.restaurantRate || 0)).toFixed(2)) + '</span></div>' : '')
     + '</div>';
+  if (ws === 'arrived' && !d.metWorker) {
+    html = '<div class="card"><span class="badge b-wait">Please confirm</span><h1>' + esc(d.workerName) + ' has arrived</h1><p class="sub">Please meet them in person first. Tap the button only after you have talked with them.</p><div class="err" id="err"></div><button class="btn" id="met">✅ Yes, I met ' + esc(String(d.workerName || 'the worker').split(' ')[0]) + '</button></div>' + html;
+  } else if (d.metWorker && ws === 'arrived') {
+    html = '<div class="card center"><div class="big">🤝</div><h1>Thank you</h1><p class="sub">You confirmed you met ' + esc(d.workerName) + '. They can clock in now.</p></div>' + html;
+  }
   if (ws === 'completed' && !d.confirm) {
     html += '<div class="card"><h1>Confirm the hours</h1><p class="sub">Please confirm, or tell us if something is wrong.</p>'
       + '<button class="btn" id="ok">✅ Hours are correct</button><label for="note">Something wrong? Tell us</label><textarea id="note" placeholder="Describe the problem"></textarea><button class="btn ghost" id="bad">Report a problem</button><div class="err" id="err"></div></div>';
@@ -293,7 +330,8 @@ function renderOwner() {
   if (ok) ok.onclick = () => upd({confirm: 'confirmed', confirmedAt: Date.now()});
   if (bad) bad.onclick = () => { const n = document.getElementById('note').value.trim(); if (n.length < 5) return setErr('err', 'Please describe the problem.'); upd({confirm: 'disputed', ownerNote: n, confirmedAt: Date.now()}); };
   if (rf) rf.onclick = load;
-  if (ws !== 'completed') setTimeout(load, 60000);
+  const met = document.getElementById('met'); if (met) met.onclick = () => upd({metWorker: true, metAt: Date.now()});
+  if (ws !== 'completed') setTimeout(load, ws === 'arrived' ? 15000 : 60000);
 }
 
 load();
