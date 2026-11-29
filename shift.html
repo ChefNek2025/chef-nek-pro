@@ -201,7 +201,7 @@ async function renderWorker() {
     + '<button class="btn" id="clockin" style="display:none">🟢 Clock In</button>'
     + '<div id="fallback" style="display:none"><label for="why" id="whylab">Can\'t clock in? Tell Chef Nek why</label><textarea id="why" placeholder="Example: GPS is not working inside the building"></textarea><button class="btn ghost" id="clockinNote">Clock in anyway (Chef Nek will review)</button></div></div>'
     + '<p class="note center">Keep this page. Come back to it at the restaurant and when your shift ends.</p>');
-  let pos = null;
+  let pos = null, pendingFlag = false, pendingNote = '';
   const startOpens = s.getTime() - 60 * 60000;
   const doClockIn = async (flag, note) => {
     const now = Date.now();
@@ -211,7 +211,7 @@ async function renderWorker() {
         const o = await api.get('htShiftO', d.ownerKey);
         if (!o || o.status !== 'agreed') return load();
         metOwner = !!o.metWorker;
-        if (!flag && !metOwner) return setErr('err', 'Please talk to the owner or manager first. Clock In unlocks when they confirm they met you.');
+        if (!metOwner) return setErr('err', 'Please talk to the owner or manager first. Clock In unlocks when they confirm they met you.');
       } catch (_) { return setErr('err', 'Could not check the restaurant confirmation. Check your internet and try again.'); }
     }
     if (now < startOpens) return setErr('err', 'Clock-in opens at ' + new Date(startOpens).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + '.');
@@ -227,11 +227,9 @@ async function renderWorker() {
   const startMeet = async () => {
     try { await api.update('htShiftO', d.ownerKey, {workerStatus: 'arrived', updatedAt: Date.now()}); } catch (_) {}
     const meet = document.getElementById('meet'), msg = document.getElementById('meetmsg'), fb = document.getElementById('fallback');
-    meet.style.display = 'block'; fb.style.display = 'block';
-    document.getElementById('whylab').textContent = "Owner can't confirm? Tell Chef Nek who you talked to";
-    document.getElementById('why').placeholder = 'Example: I talked to Manager John at the front desk';
+    meet.style.display = 'block'; fb.style.display = 'none';
     msg.style.color = 'var(--amber)';
-    msg.innerHTML = '👋 <b>Next: talk to ' + esc(who) + '.</b><br>Find them, say hello, and ask them to tap <b>"I met ' + esc(first) + '"</b> on their phone. Clock In unlocks as soon as they confirm.';
+    msg.innerHTML = '👋 <b>Next: talk to ' + esc(who) + '.</b><br>Find them, say hello, and ask them to tap <b>"I met ' + esc(first) + '"</b> on their phone. Clock In unlocks only after they confirm.' + (pendingFlag ? '<br>Your location note was saved for Chef Nek.' : '') + '<br><span style="font-weight:400">Owner not answering? Call Chef Nek.</span>';
     let poll = null;
     const check = async () => {
       try {
@@ -259,10 +257,16 @@ async function renderWorker() {
       else { el.innerHTML = '📍 You are about ' + dist + ' m from the restaurant. Move closer, then try again.'; el.style.color = 'var(--amber)'; this.disabled = false; this.textContent = '📍 Check my location again'; document.getElementById('fallback').style.display = 'block'; }
     } catch (er) { setErr('err', er.message); this.disabled = false; this.textContent = '📍 Try again'; document.getElementById('fallback').style.display = 'block'; }
   };
-  document.getElementById('clockin').onclick = function () { this.disabled = true; doClockIn(false, ''); };
+  document.getElementById('clockin').onclick = function () { this.disabled = true; doClockIn(pendingFlag, pendingNote); };
   document.getElementById('clockinNote').onclick = function () {
     const note = document.getElementById('why').value.trim();
     if (note.length < 5) return setErr('err', 'Please write a short reason first.');
+    if (d.gate && d.ownerKey) {
+      // Location problem: keep the note for Chef Nek, but the owner/manager must still confirm before clock-in.
+      pendingFlag = true; pendingNote = note; this.disabled = true;
+      document.getElementById('fallback').style.display = 'none'; document.getElementById('arrive').style.display = 'none'; setErr('err', '');
+      return startMeet();
+    }
     this.disabled = true; doClockIn(true, note);
   };
 }

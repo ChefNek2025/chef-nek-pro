@@ -7203,6 +7203,13 @@ window.htRenderShifts = async function(el) {
       sBtn(r, '📋 Owner link', ghost, () => copy(ol));
     }
     const r3 = actRow(c);
+    if (o.gate && o.status === 'agreed' && !o.metWorker && w.status !== 'working' && w.status !== 'completed') {
+      sBtn(r3, '🤝 Confirm worker met owner', 'border:none;background:#EAF2FF;color:#1D4ED8;', async () => {
+        if (!confirm('Only tap this if the owner/manager told you they met ' + s.workerName + '. Unlock clock-in?')) return;
+        await setDoc(doc(db, 'htShiftO', s.ownerKey), {metWorker: true, metAt: Date.now(), metBy: 'admin'}, {merge: true});
+        showToast('Confirmed — the worker can clock in'); redraw();
+      });
+    }
     sBtn(r3, '↻ Refresh', ghost, redraw);
     sBtn(r3, 'Cancel shift', 'border:none;background:#FFF0F0;color:#E53935;', () => cancelShift(s));
     return c;
