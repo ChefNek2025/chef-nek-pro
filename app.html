@@ -6931,6 +6931,9 @@ window.htRenderJobs = async function(el) {
 // SHIFT COVER (admin) — post shifts, pick workers, send links, track hours & payments
 // ─────────────────────────────────────────────
 const SC_BASE = 'https://chefnekpro.com/shift.html';
+// Google Places key for the address dropdown. Create at console.cloud.google.com (Places API (New)),
+// restrict it to chefnekpro.com, then paste it between the quotes. Empty = plain typing with map lookup.
+const SC_PLACES_KEY = 'AIzaSyBpq4Mhsd7KcpJ8IUeL6yDAexpIwz3dMww';
 const SC_RULES_DEFAULT = [
   'SHIFT RULES — please read', '',
   '1. ARRIVE EARLY. Be at the restaurant 10 minutes before your start time. Clock in only after you arrive.',
@@ -6977,7 +6980,8 @@ async function scGeocode(addr) {
   const city = m ? m[2].trim() : '', state = m ? m[3].toUpperCase() : '', zip = m ? m[4] : '';
   const abbr = {Ln: 'Lane', St: 'Street', Ave: 'Avenue', Rd: 'Road', Dr: 'Drive', Blvd: 'Boulevard', Ct: 'Court', Pl: 'Place', Pkwy: 'Parkway', Hwy: 'Highway', Ter: 'Terrace', Cir: 'Circle'};
   const expand = t => t.replace(/\b(Ln|St|Ave|Rd|Dr|Blvd|Ct|Pl|Pkwy|Hwy|Ter|Cir)\b/gi, w => abbr[w[0].toUpperCase() + w.slice(1).toLowerCase()] || w);
-  const pick = j => j && j.length ? {lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name} : null;
+  const hn = (clean.match(/^\d+[A-Za-z]?/) || [''])[0];
+  const pick = j => j && j.length ? {lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name, approx: !!hn && !String(j[0].display_name).includes(hn)} : null;
   const nom = async params => {
     try {
       const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&' + params);
@@ -6992,12 +6996,12 @@ async function scGeocode(addr) {
     tries.push(q(street + ', ' + city + ', ' + state + ' ' + zip));
     tries.push(q(expand(street) + ', ' + city + ', ' + state));
   } else { tries.push(q(expand(clean))); }
-  for (const t of tries) { const g = await nom(t); if (g) return Object.assign(g, {approx: false}); }
+  for (const t of tries) { const g = await nom(t); if (g) return g; }
   // Second map service
   try {
     const r = await fetch('https://photon.komoot.io/api/?limit=1&lang=en&q=' + encodeURIComponent(m ? expand(street) + ', ' + city + ', ' + state + ' ' + zip : clean));
     const j = await r.json(); const f = j && j.features && j.features[0];
-    if (f && f.geometry) { const p = f.properties || {}; return {lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], label: [p.housenumber, p.street || p.name, p.city, p.state, p.postcode].filter(Boolean).join(' '), approx: !p.housenumber}; }
+    if (f && f.geometry) { const p = f.properties || {}; return {lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], label: [p.housenumber, p.street || p.name, p.city, p.state, p.postcode].filter(Boolean).join(' '), approx: !p.housenumber || (!!hn && String(p.housenumber) !== hn)}; }
   } catch (e) {}
   // Last resort: the street without the house number (approximate)
   if (m) {
@@ -7244,6 +7248,64 @@ function scShiftModal(done) {
   );
   const $ = id => box.querySelector(id);
   $('#sf-date').value = scLocalDate();
+  // ── Address dropdown (Google Places) ──
+  let picked = null;
+  if (SC_PLACES_KEY) {
+    const inp = $('#sf-addr'), area = $('#sf-area');
+    const list = document.createElement('div');
+    list.style.cssText = 'display:none;border:1.5px solid var(--border);border-radius:10px;background:#fff;margin:-6px 0 10px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.08);';
+    inp.insertAdjacentElement('afterend', list);
+    inp.setAttribute('autocomplete', 'off');
+    inp.placeholder = 'Start typing the address…';
+    let timer = null, seq = 0, autoArea = '';
+    const hide = () => { list.style.display = 'none'; list.innerHTML = ''; };
+    inp.addEventListener('input', () => {
+      picked = null;
+      clearTimeout(timer);
+      const text = inp.value.trim();
+      if (text.length < 4) return hide();
+      timer = setTimeout(async () => {
+        const my = ++seq;
+        try {
+          const r = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': SC_PLACES_KEY},
+            body: JSON.stringify({input: text, includedRegionCodes: ['us'], includedPrimaryTypes: ['street_address', 'premise', 'subpremise', 'establishment']})
+          });
+          const j = await r.json();
+          if (my !== seq) return;
+          const items = (j.suggestions || []).filter(x => x.placePrediction).slice(0, 5);
+          list.innerHTML = '';
+          if (!items.length) return hide();
+          items.forEach(x => {
+            const p = x.placePrediction;
+            const row = document.createElement('div');
+            row.style.cssText = 'padding:10px 12px;font-size:0.85rem;cursor:pointer;border-bottom:1px solid var(--border);';
+            row.textContent = (p.text && p.text.text) || '';
+            row.onmouseenter = () => row.style.background = '#F3F6F4';
+            row.onmouseleave = () => row.style.background = '';
+            row.onclick = async () => {
+              hide();
+              try {
+                const dr = await fetch('https://places.googleapis.com/v1/places/' + encodeURIComponent(p.placeId) + '?fields=location,formattedAddress,addressComponents', {headers: {'X-Goog-Api-Key': SC_PLACES_KEY}});
+                const d = await dr.json();
+                if (!d.location) throw new Error('no location');
+                const addr = String(d.formattedAddress || row.textContent).replace(/,\s*USA$/, '');
+                inp.value = addr;
+                picked = {lat: d.location.latitude, lng: d.location.longitude, label: addr, approx: false, addr};
+                const comp = t => (d.addressComponents || []).find(c => (c.types || []).includes(t));
+                const city = comp('locality') || comp('sublocality') || comp('postal_town'), st = comp('administrative_area_level_1');
+                if (city && st && (!area.value.trim() || area.value === autoArea)) { autoArea = city.longText + ', ' + st.shortText; area.value = autoArea; }
+              } catch (e) { inp.value = row.textContent.replace(/,\s*USA$/, ''); }
+            };
+            list.appendChild(row);
+          });
+          list.lastChild.style.borderBottom = 'none';
+          list.style.display = 'block';
+        } catch (e) { hide(); }
+      }, 250);
+    });
+  }
   $('#sf-save').onclick = async () => {
     const v = id => $(id).value.trim();
     const d = {restaurant: v('#sf-rest'), ownerName: v('#sf-owner'), ownerPhone: v('#sf-ophone'), address: v('#sf-addr'), area: v('#sf-area'), date: v('#sf-date'), start: v('#sf-start'), end: v('#sf-end'), position: v('#sf-pos'), rate: parseFloat(v('#sf-rate')), restaurantRate: parseFloat(v('#sf-rrate')), radius: parseInt(v('#sf-rad')) || 150};
@@ -7254,9 +7316,10 @@ function scShiftModal(done) {
     if (d.restaurantRate < d.rate && !confirm('The restaurant rate is lower than the worker rate — you would lose money on every hour. Continue?')) return;
     const btn = $('#sf-save'); btn.disabled = true; btn.textContent = 'Finding the address…';
     try {
-      const g = await scGeocode(d.address);
+      const usePicked = picked && picked.addr === d.address;
+      const g = usePicked ? picked : await scGeocode(d.address);
       if (!g) { btn.disabled = false; btn.textContent = 'Post shift'; return fail('Could not find that address. In Google Maps, right-click the restaurant, click the two numbers at the top (like 38.8798, -77.1742), and paste them into the Street address box.'); }
-      if (!confirm((g.approx ? '⚠️ APPROXIMATE — could not pin the exact building, only the street/area. The GPS check for clock-in will be off by up to a few blocks. For an exact pin, paste the coordinates from Google Maps instead (right-click the spot → click the numbers).\n\n' : 'Found this place:\n\n') + g.label + '\n\nIs this the right restaurant location?')) { btn.disabled = false; btn.textContent = 'Post shift'; return; }
+      if (!usePicked && !confirm((g.approx ? '⚠️ APPROXIMATE — could not pin the exact building, only the street/area. The GPS check for clock-in will be off by up to a few blocks. For an exact pin, paste the coordinates from Google Maps instead (right-click the spot → click the numbers).\n\n' : 'Found this place:\n\n') + g.label + '\n\nIs this the right restaurant location?')) { btn.disabled = false; btn.textContent = 'Post shift'; return; }
       const id = doc(collection(db, 'htShifts')).id;
       await setDoc(doc(db, 'htShifts', id), Object.assign({}, d, {lat: g.lat, lng: g.lng, status: 'open', createdAt: serverTimestamp()}));
       await setDoc(doc(db, 'htOpenShifts', id), {restaurant: d.restaurant, position: d.position, area: d.area, date: d.date, start: d.start, end: d.end, pay: d.rate, createdAt: serverTimestamp()});
