@@ -102,7 +102,7 @@ function getPos() {
 }
 const mapLink = a => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a || '');
 const hoursBetween = (a, b) => Math.max(0, +(((b - a) / 36e5)).toFixed(2));
-const setErr = (id, msg) => { const el = document.getElementById(id); if (el) { el.textContent = msg; el.style.display = msg ? 'block' : 'none'; } };
+const setErr = (id, msg) => { const el = document.getElementById(id); if (el) { el.textContent = msg; el.style.display = msg ? 'block' : 'none'; if (msg && el.scrollIntoView) { try { el.scrollIntoView({behavior: 'smooth', block: 'center'}); } catch (_) {} } } };
 const view = html => { $app.innerHTML = html; };
 
 let D = null;
@@ -194,6 +194,7 @@ async function renderWorker() {
   }
   view('<div class="card"><span class="badge b-go">Accepted ✓</span><h1>Your shift</h1>' + summary(d, 'worker') + '</div>'
     + '<div class="card"><h1>Clock in</h1><p class="sub">Clock-in opens when you are at the restaurant, from 60 minutes before your start time.</p>'
+    + (Date.now() < s.getTime() - 60 * 60000 ? '<div class="dist" style="color:var(--amber)">⏰ Clock-in opens ' + esc(new Date(s.getTime() - 60 * 60000).toLocaleDateString('en-US', {weekday: 'long'}) + ' at ' + new Date(s.getTime() - 60 * 60000).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})) + '. Come back to this page then.</div>' : '')
     + '<div class="dist" id="dist"></div><div class="err" id="err"></div>'
     + '<button class="btn" id="arrive">📍 I\'ve arrived — check my location</button>'
     + '<button class="btn" id="clockin" style="display:none">🟢 Clock In</button>'
