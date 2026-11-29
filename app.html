@@ -7156,6 +7156,7 @@ window.htRenderShifts = async function(el) {
       sBtn(r, 'Choose', 'border:none;background:var(--green);color:#fff;', async () => { if (!confirm('Assign ' + a.name + ' to this shift?')) return; await scAssign(s, a); showToast('Assigned — now send the links'); redraw(); });
     });
     const r2 = actRow(c);
+    sBtn(r2, '👥 Pick from my workers', 'border:none;background:var(--green);color:#fff;', () => scPickWorker(s, redraw));
     sBtn(r2, '➕ Assign someone else', ghost, async () => {
       const name = prompt('Worker full name:'); if (!name) return;
       const phone = prompt('Worker phone number:'); if (!phone) return;
@@ -7230,6 +7231,48 @@ async function scAssign(s, a) {
   await setDoc(doc(db, 'htShifts', s.id), {status: 'assigned', workerName: a.name, workerPhone: a.phone, workerEmail: a.email || '', workerKey: wk, ownerKey: ok, rulesVersion: terms.version, termsVersion: terms.version, assignedAt: serverTimestamp()}, {merge: true});
   await deleteDoc(doc(db, 'htOpenShifts', s.id)).catch(() => {});
   if (a.id) await setDoc(doc(db, 'htShiftApps', a.id), {status: 'chosen'}, {merge: true});
+}
+
+// Pick a worker for a shift from everyone in the Hire & Train pipeline (job applicants, certified workers…)
+async function scPickWorker(s, done) {
+  let people = [];
+  try {
+    const snap = await getDocs(collection(db, 'htApplicants'));
+    people = snap.docs.map(d => ({id: d.id, ...d.data()}))
+      .filter(a => a.requestType !== 'restaurant-request' && a.stage !== 'rejected' && a.name && a.phone)
+      .sort((a, b) => (b.certified ? 1 : 0) - (a.certified ? 1 : 0) || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  } catch (e) { showToast('Could not load your workers: ' + (e.message || e), 'error'); return; }
+  const {box, close} = scOverlay(
+    '<div style="font-size:1.05rem;font-weight:800;margin-bottom:2px;">👥 Pick a worker</div>'
+    + '<div style="font-size:0.75rem;color:var(--ink-muted);margin-bottom:10px;">For ' + htEsc(s.restaurant) + ' · ' + htEsc(scDateLong(s.date)) + ' ' + htEsc(scT12(s.start)) + '–' + htEsc(scT12(s.end)) + '. Everyone from your Pipeline, certified first.</div>'
+    + '<input id="pw-q" placeholder="Search name or phone…" style="' + SC_INP + '">'
+    + '<div id="pw-list" style="margin-top:10px;"></div>'
+  );
+  const list = box.querySelector('#pw-list');
+  const draw = () => {
+    const q = box.querySelector('#pw-q').value.trim().toLowerCase();
+    const rows = people.filter(a => !q || (a.name + ' ' + a.phone + ' ' + (a.position || '')).toLowerCase().includes(q));
+    list.innerHTML = '';
+    if (!rows.length) { list.innerHTML = '<div style="padding:16px 4px;font-size:0.82rem;color:var(--ink-muted);">' + (people.length ? 'No match.' : 'No workers in your Pipeline yet.') + '</div>'; return; }
+    rows.slice(0, 40).forEach(a => {
+      const r = document.createElement('div');
+      r.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px;border:1.5px solid var(--border);border-radius:12px;margin-bottom:8px;';
+      const t = document.createElement('div'); t.style.cssText = 'flex:1;min-width:0;font-size:0.84rem;';
+      t.innerHTML = '<b>' + htEsc(a.name) + '</b>' + (a.certified ? ' <span style="font-size:0.66rem;font-weight:800;color:#0A5C3F;background:#EDFAF4;border-radius:6px;padding:2px 6px;">✅ CERTIFIED</span>' : '')
+        + '<br><span style="color:var(--ink-muted);font-size:0.74rem;">' + htEsc(a.position || 'Kitchen') + ' · ' + htEsc(a.phone) + (a.email ? ' · ' + htEsc(a.email) : ' · no email') + (a.jobRestaurant ? '<br>Applied for: ' + htEsc(a.jobRestaurant) : '') + '</span>';
+      const b = document.createElement('button'); b.textContent = 'Choose';
+      b.style.cssText = 'height:34px;padding:0 14px;border:none;border-radius:9px;background:var(--green);color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer;';
+      b.onclick = async () => {
+        if (!confirm('Assign ' + a.name + ' to this shift?')) return;
+        b.disabled = true; b.textContent = '…';
+        try { await scAssign(s, {id: null, name: a.name, phone: a.phone, email: a.email || ''}); close(); showToast('Assigned — now send the links'); if (done) done(); }
+        catch (e) { b.disabled = false; b.textContent = 'Choose'; showToast('Could not assign: ' + (e.message || e), 'error'); }
+      };
+      r.appendChild(t); r.appendChild(b); list.appendChild(r);
+    });
+  };
+  box.querySelector('#pw-q').addEventListener('input', draw);
+  draw();
 }
 
 function scOverlay(inner, onClose) {
