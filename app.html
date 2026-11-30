@@ -7089,8 +7089,9 @@ window.htRenderShifts = async function(el) {
   const needsPay = shifts.filter(unpaid).sort(byDate);
   const open = shifts.filter(s => s.status === 'open').sort(byDate);
   const upcoming = shifts.filter(s => s.status === 'assigned' && !isDone(s)).sort(byDate);
-  const closedAll = shifts.filter(s => !s.hidden && ((s.status === 'assigned' && isDone(s) && s.ownerPaid && s.workerPaid) || s.status === 'cancelled' || s.status === 'expired')).sort((a, b) => byDate(b, a));
+  const closedAll = shifts.filter(s => !s.hidden && ((s.status === 'assigned' && isDone(s) && s.ownerPaid && s.workerPaid) || s.status === 'cancelled' || s.status === 'expired')).sort((a, b) => (b.keep ? 1 : 0) - (a.keep ? 1 : 0) || byDate(b, a));
   const closed = closedAll.slice(0, 15);
+  const clearable = closedAll.filter(s => !s.keep);
 
   if (!shifts.length) {
     const empty = document.createElement('div');
@@ -7235,14 +7236,19 @@ window.htRenderShifts = async function(el) {
   // ── closed / cancelled
   section('📁 Closed & cancelled (latest)', closed, s => {
     const c = cardBase(s);
-    c.style.opacity = '0.75';
+    c.style.opacity = s.keep ? '1' : '0.75';
+    if (s.keep) c.style.border = '1.5px solid #F2A623';
+    const keepBtn = () => sBtn(actRow(c), s.keep ? '📌 Kept · tap to unpin' : '📌 Keep', s.keep ? 'border:none;background:#FFF3DA;color:#8A5A00;' : 'border:none;background:#FFF8E6;color:#8A5A00;', async () => { await setDoc(doc(db, 'htShifts', s.id), {keep: !s.keep}, {merge: true}); redraw(); });
     if (s.status === 'cancelled' || s.status === 'expired') {
       line(c, s.status === 'expired' ? '⌛ Expired — nobody was assigned' : '🚫 Cancelled');
       sBtn(actRow(c), '🗑️ Remove', 'border:none;background:#FFF0F0;color:#E53935;', async () => { if (!confirm('Delete this record?')) return; await deleteDoc(doc(db, 'htShifts', s.id)); redraw(); });
+      keepBtn();
     } else {
       const h = hoursOf(s) || 0;
       line(c, '✓ Paid · ' + h.toFixed(2) + ' h · restaurant ' + scMoney(s.ownerPaid.amount) + ' (' + htEsc(s.ownerPaid.method) + ') · worker ' + scMoney(s.workerPaid.amount) + ' (' + htEsc(s.workerPaid.method) + ') · margin <b>' + scMoney(s.ownerPaid.amount - s.workerPaid.amount) + '</b>');
-      sBtn(actRow(c), '🧹 Clear', 'border:none;background:#F1F3F2;color:#5F6B66;', async () => { await setDoc(doc(db, 'htShifts', s.id), {hidden: true}, {merge: true}); redraw(); });
+      { const r = actRow(c);
+        sBtn(r, s.keep ? '📌 Kept · tap to unpin' : '📌 Keep', s.keep ? 'border:none;background:#FFF3DA;color:#8A5A00;' : 'border:none;background:#FFF8E6;color:#8A5A00;', async () => { await setDoc(doc(db, 'htShifts', s.id), {keep: !s.keep}, {merge: true}); redraw(); });
+        sBtn(r, '🧹 Clear', 'border:none;background:#F1F3F2;color:#5F6B66;', async () => { if (s.keep && !confirm('This one is marked Keep. Clear it anyway?')) return; await setDoc(doc(db, 'htShifts', s.id), {hidden: true, keep: false}, {merge: true}); redraw(); }); }
     }
     return c;
   }, hd => {
@@ -7250,9 +7256,11 @@ window.htRenderShifts = async function(el) {
     b.textContent = '🧹 Clear history';
     b.style.cssText = 'height:32px;padding:0 12px;border-radius:9px;border:1.5px solid var(--border);background:#fff;color:#E53935;font-family:var(--font-body);font-size:0.74rem;font-weight:700;cursor:pointer;';
     b.onclick = async () => {
-      if (!confirm('Clear all ' + closedAll.length + ' closed and cancelled shifts from this list?\n\nThey are only hidden, not deleted. Your payment records stay safe.')) return;
+      if (!clearable.length) { showToast('Everything here is marked Keep'); return; }
+      const kept = closedAll.length - clearable.length;
+      if (!confirm('Clear ' + clearable.length + ' closed and cancelled shifts from this list?' + (kept ? '\n\n' + kept + ' marked 📌 Keep will stay.' : '') + '\n\nCleared shifts are only hidden, not deleted. Your payment records stay safe.')) return;
       b.disabled = true; b.textContent = 'Clearing…';
-      try { for (const s of closedAll) await setDoc(doc(db, 'htShifts', s.id), {hidden: true}, {merge: true}); showToast('History cleared'); } catch (e) { showToast('Could not clear: ' + e.message); }
+      try { for (const s of clearable) await setDoc(doc(db, 'htShifts', s.id), {hidden: true}, {merge: true}); showToast('History cleared'); } catch (e) { showToast('Could not clear: ' + e.message); }
       redraw();
     };
     hd.appendChild(b);
