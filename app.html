@@ -921,8 +921,8 @@ function obRenderStep(step) {
         <div style="font-size:3.5rem;margin-bottom:12px;">${founding?'🏆':'🎉'}</div>
         <h2 style="font-size:1.3rem;font-weight:800;color:#1A1A14;margin-bottom:10px;">${founding?"You're a Founding Restaurant!":"You're all set!"}</h2>
         <div style="background:${founding?'linear-gradient(135deg,#FFF8ED,#FFF4D6)':'linear-gradient(135deg,#EDFAF4,#D4F5E8)'};border:2px solid ${founding?'#F2A623':'#1D9E75'};border-radius:14px;padding:14px 16px;margin-bottom:20px;text-align:left;">
-          <div style="font-size:0.7rem;font-weight:800;color:${founding?'#C17F3A':'#0A5C3F'};text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">${founding?'🏆 Free Forever — Founding Partner':'🎉 30-Day Free Trial'}</div>
-          <div style="font-size:0.82rem;color:${founding?'#854F0B':'#1D5E40'};line-height:1.6;">${founding?'Chef Nek Pro is <strong>free forever</strong> for you as a founding restaurant partner. You only pay for the training session.':'You have <strong>30 full days</strong> to explore everything — no credit card needed right now.'}</div>
+          <div style="font-size:0.7rem;font-weight:800;color:${founding?'#C17F3A':'#0A5C3F'};text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">${founding?'🏆 Free Forever — Founding Partner':'🎉 3-Month Free Trial'}</div>
+          <div style="font-size:0.82rem;color:${founding?'#854F0B':'#1D5E40'};line-height:1.6;">${founding?'Chef Nek Pro is <strong>free forever</strong> for you as a founding restaurant partner. You only pay for the training session.':'You have <strong>3 full months</strong> to explore everything — no credit card needed right now.'}</div>
         </div>
         <div style="text-align:left;margin-bottom:22px;">
           <div style="font-size:0.8rem;font-weight:700;color:#1A1A14;margin-bottom:10px;">Your first steps in the kitchen:</div>
@@ -987,7 +987,7 @@ window.obStep2Create = async function() {
       teamSize: window._obData.size,
       phone: phone||'', email, plan,
       trialStart: new Date().toISOString().split('T')[0],
-      trialDays: plan==='founding' ? 99999 : 30,
+      trialDays: plan==='founding' ? 99999 : 90,
       isAdmin: false,
       onboardingComplete: false,
       status: 'active',
