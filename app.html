@@ -7076,11 +7076,12 @@ window.htRenderShifts = async function(el) {
   bar.appendChild(mkBtn('➕ Post a shift', 'border:none;background:var(--green);color:#fff;', () => scShiftModal(redraw)));
   el.appendChild(bar);
 
-  const section = (title, list, build) => {
+  const section = (title, list, build, headExtra) => {
     if (!list.length) return;
     const h = document.createElement('div');
-    h.style.cssText = 'font-size:0.8rem;font-weight:800;color:var(--ink);margin:18px 0 10px;';
-    h.textContent = title + ' (' + list.length + ')';
+    h.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:0.8rem;font-weight:800;color:var(--ink);margin:18px 0 10px;';
+    const ht = document.createElement('span'); ht.textContent = title + ' (' + list.length + ')'; h.appendChild(ht);
+    if (headExtra) headExtra(h);
     el.appendChild(h);
     list.forEach(s => el.appendChild(build(s)));
   };
@@ -7088,7 +7089,8 @@ window.htRenderShifts = async function(el) {
   const needsPay = shifts.filter(unpaid).sort(byDate);
   const open = shifts.filter(s => s.status === 'open').sort(byDate);
   const upcoming = shifts.filter(s => s.status === 'assigned' && !isDone(s)).sort(byDate);
-  const closed = shifts.filter(s => (s.status === 'assigned' && isDone(s) && s.ownerPaid && s.workerPaid) || s.status === 'cancelled' || s.status === 'expired').sort((a, b) => byDate(b, a)).slice(0, 15);
+  const closedAll = shifts.filter(s => !s.hidden && ((s.status === 'assigned' && isDone(s) && s.ownerPaid && s.workerPaid) || s.status === 'cancelled' || s.status === 'expired')).sort((a, b) => byDate(b, a));
+  const closed = closedAll.slice(0, 15);
 
   if (!shifts.length) {
     const empty = document.createElement('div');
@@ -7240,8 +7242,20 @@ window.htRenderShifts = async function(el) {
     } else {
       const h = hoursOf(s) || 0;
       line(c, '✓ Paid · ' + h.toFixed(2) + ' h · restaurant ' + scMoney(s.ownerPaid.amount) + ' (' + htEsc(s.ownerPaid.method) + ') · worker ' + scMoney(s.workerPaid.amount) + ' (' + htEsc(s.workerPaid.method) + ') · margin <b>' + scMoney(s.ownerPaid.amount - s.workerPaid.amount) + '</b>');
+      sBtn(actRow(c), '🧹 Clear', 'border:none;background:#F1F3F2;color:#5F6B66;', async () => { await setDoc(doc(db, 'htShifts', s.id), {hidden: true}, {merge: true}); redraw(); });
     }
     return c;
+  }, hd => {
+    const b = document.createElement('button');
+    b.textContent = '🧹 Clear history';
+    b.style.cssText = 'height:32px;padding:0 12px;border-radius:9px;border:1.5px solid var(--border);background:#fff;color:#E53935;font-family:var(--font-body);font-size:0.74rem;font-weight:700;cursor:pointer;';
+    b.onclick = async () => {
+      if (!confirm('Clear all ' + closedAll.length + ' closed and cancelled shifts from this list?\n\nThey are only hidden, not deleted. Your payment records stay safe.')) return;
+      b.disabled = true; b.textContent = 'Clearing…';
+      try { for (const s of closedAll) await setDoc(doc(db, 'htShifts', s.id), {hidden: true}, {merge: true}); showToast('History cleared'); } catch (e) { showToast('Could not clear: ' + e.message); }
+      redraw();
+    };
+    hd.appendChild(b);
   });
 };
 
