@@ -6238,6 +6238,10 @@ window.showAddClientModal = function() {
         <input id="acm-email" type="email" placeholder="owner@restaurant.com" class="form-input" style="width:100%;height:46px;border-radius:10px;border:1.5px solid var(--border);padding:0 14px;font-family:var(--font-body);font-size:0.875rem;box-sizing:border-box;outline:none;" oninput="this.style.borderColor='#1D9E75'" onblur="this.style.borderColor='var(--border)'">
       </div>
       <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:0.72rem;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Owner Phone *</label>
+        <input id="acm-phone" type="tel" placeholder="(202) 555-1234" class="form-input" style="width:100%;height:46px;border-radius:10px;border:1.5px solid var(--border);padding:0 14px;font-family:var(--font-body);font-size:0.875rem;box-sizing:border-box;outline:none;">
+      </div>
+      <div style="margin-bottom:14px;">
         <label style="display:block;font-size:0.72rem;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Temporary Password *</label>
         <input id="acm-password" type="text" placeholder="Temp password for them to login" class="form-input" style="width:100%;height:46px;border-radius:10px;border:1.5px solid var(--border);padding:0 14px;font-family:var(--font-body);font-size:0.875rem;box-sizing:border-box;outline:none;" value="ChefNekPro2026" oninput="this.style.borderColor='#1D9E75'" onblur="this.style.borderColor='var(--border)'">
       </div>
@@ -6265,13 +6269,19 @@ window.submitAddClient = async function() {
   const restaurant = document.getElementById('acm-restaurant')?.value.trim();
   const email      = document.getElementById('acm-email')?.value.trim();
   const password   = document.getElementById('acm-password')?.value.trim();
+  const phone      = document.getElementById('acm-phone')?.value.trim();
   const plan       = document.getElementById('acm-plan')?.value;
   const errEl      = document.getElementById('acm-err');
   const btn        = document.getElementById('acm-submit');
 
-  if (!restaurant || !email || !password) {
+  if (!restaurant || !email || !password || !phone) {
     errEl.style.display = 'block';
-    errEl.textContent = 'Please fill in all required fields.';
+    errEl.textContent = 'Please fill in all required fields, including the phone number.';
+    return;
+  }
+  if (phone.replace(/\D/g, '').length < 10) {
+    errEl.style.display = 'block';
+    errEl.textContent = 'Enter a valid phone number (at least 10 digits).';
     return;
   }
 
@@ -6288,6 +6298,7 @@ window.submitAddClient = async function() {
     await setDoc(doc(db, 'users', uid), {
       email,
       restaurantName: restaurant,
+      phone,
       plan,
       isAdmin: false,
       createdAt: serverTimestamp(),
