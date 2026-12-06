@@ -14325,6 +14325,7 @@ function renderSchedule(main, userData) {
     <div><h1 class="page-title">📅 Schedule</h1><p class="page-sub">Weekly employee shift planner</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button onclick="showDayOffModal('${rid}')" style="height:38px;padding:0 16px;border-radius:10px;border:1.5px solid #F2A623;background:rgba(242,166,35,0.1);color:#C17F3A;font-family:var(--font-body);font-size:0.82rem;font-weight:700;cursor:pointer;">📅 Request Day Off</button>
+      ${isAdmin ? '' : `<button onclick="schedOpenSwapModal('${rid}')" style="height:38px;padding:0 16px;border-radius:10px;border:1.5px solid #1D9E75;background:rgba(29,158,117,0.1);color:#0A5C3F;font-family:var(--font-body);font-size:0.82rem;font-weight:700;cursor:pointer;">🔄 Swap shift</button>`}
       <button id="sched-print-btn" style="height:38px;padding:0 16px;background:var(--cream);border:1.5px solid var(--border);border-radius:10px;font-family:var(--font-body);font-size:0.82rem;font-weight:600;cursor:pointer;">🖨️ Print</button>
       ${isAdmin ? `<button id="sched-add-btn" style="height:38px;padding:0 18px;background:linear-gradient(135deg,#1D9E75,#16856A);color:#fff;border:none;border-radius:10px;font-family:var(--font-body);font-size:0.82rem;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(29,158,117,0.3);">+ Add Shift</button>` : ''}
     </div></div>`;
@@ -14374,6 +14375,11 @@ function renderSchedule(main, userData) {
   statsBar.style.cssText = 'display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;';
   body.appendChild(statsBar);
 
+  const swapPanel = document.createElement('div');
+  swapPanel.id = 'sched-swap-panel';
+  swapPanel.style.cssText = 'margin-bottom:6px;';
+  body.appendChild(swapPanel);
+
   // Legend
   const legend = document.createElement('div');
   legend.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;';
@@ -14414,6 +14420,7 @@ function renderSchedule(main, userData) {
   if (printBtn) printBtn.addEventListener('click', () => window.print());
 
   schedRenderGrid(rid);
+  schedRenderSwapPanel(rid);
 }
 
 async function schedRenderGrid(rid) {
@@ -14513,7 +14520,7 @@ async function schedRenderGrid(rid) {
             const shiftEl = document.createElement('div');
             shiftEl.style.cssText = 'background:#EDFAF4;border-left:3px solid #1D9E75;border-radius:6px;padding:4px 7px;margin-bottom:4px;cursor:pointer;';
             shiftEl.innerHTML = `<div style="font-size:0.68rem;font-weight:800;color:#0A5C3F;">${schedFmt12h(sh.startTime)}–${schedFmt12h(sh.endTime)}</div><div style="font-size:0.65rem;color:#1D7A55;font-weight:500;">${sh.position} · ${hrs}h</div>`;
-            shiftEl.addEventListener('click', e=>{e.stopPropagation();schedOpenShiftModal(rid,sh,emp.id,di);});
+            shiftEl.addEventListener('click', e=>{e.stopPropagation(); if (isAdmin) { schedOpenShiftModal(rid,sh,emp.id,di); } else if (schedMyStaffId() && schedMyStaffId()===emp.id) { schedOpenSwapModal(rid, sh); } else { showToast('Tap one of your own shifts to ask for a swap'); }});
             cell.appendChild(shiftEl);
           }
         });
@@ -14535,6 +14542,187 @@ async function schedRenderGrid(rid) {
     console.error(e);
     wrap.innerHTML = '<div style="padding:32px;text-align:center;color:var(--red);">Failed to load schedule.</div>';
   }
+}
+
+// ============================================
+// SHIFT SWAPS — employee asks coworker, coworker accepts, manager/chef approves
+// ============================================
+const SWAP_MIN_HOURS = 24;
+function schedEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function schedShiftStartMs(weekStart, dayIndex, start) {
+  const d = new Date(weekStart + 'T00:00:00'); d.setDate(d.getDate() + Number(dayIndex || 0));
+  const p = String(start || '0:0').split(':').map(Number); d.setHours(p[0] || 0, p[1] || 0, 0, 0); return d.getTime();
+}
+function schedShiftDayLabel(weekStart, dayIndex) {
+  const d = new Date(weekStart + 'T00:00:00'); d.setDate(d.getDate() + Number(dayIndex || 0));
+  return d.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'});
+}
+function schedTimesOverlap(a, b) {
+  const m = t => { const p = String(t || '0:0').split(':').map(Number); return (p[0] || 0) * 60 + (p[1] || 0); };
+  let as = m(a.startTime), ae = m(a.endTime), bs = m(b.startTime), be = m(b.endTime);
+  if (ae <= as) ae += 1440; if (be <= bs) be += 1440;
+  return as < be && bs < ae;
+}
+function schedMyStaffId() { try { return localStorage.getItem('cnp-staff-doc-id') || ''; } catch (e) { return ''; } }
+
+// Returns '' when the coworker is free, otherwise the reason they cannot take the shift
+async function schedSwapConflict(rid, weekStart, dayIndex, empId, shift) {
+  const snap = await getDocs(query(collection(db, 'scheduleShifts'), where('restaurantId', '==', rid), where('weekStart', '==', weekStart)));
+  for (const d of snap.docs) {
+    const s = d.data();
+    if (d.id === shift.id || s.employeeId !== empId || Number(s.dayIndex) !== Number(dayIndex)) continue;
+    if (s.isOff) return 'marked OFF that day';
+    if (schedTimesOverlap(s, shift)) return 'already scheduled ' + schedFmt12h(s.startTime) + '–' + schedFmt12h(s.endTime) + ' that day';
+  }
+  return '';
+}
+async function schedSwapNotify(rid, message) {
+  try {
+    const now = new Date();
+    await addDoc(collection(db, 'notifications'), { type: 'swap', restaurantId: rid, message, date: now.toISOString().split('T')[0], time: now.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit'}), read: false, createdAt: serverTimestamp() });
+  } catch (e) { console.log('Swap notify error:', e); }
+}
+
+// ---- logic (no UI) ----
+async function schedSwapCreate(rid, shift, from, to, note) {
+  if (!shift || shift.isOff) throw new Error('Pick a working shift');
+  if (schedShiftStartMs(shift.weekStart, shift.dayIndex, shift.startTime) - Date.now() < SWAP_MIN_HOURS * 36e5) throw new Error('Swaps must be requested at least ' + SWAP_MIN_HOURS + ' hours before the shift. Please call your manager.');
+  const dup = await getDocs(query(collection(db, 'shiftSwaps'), where('restaurantId', '==', rid), where('shiftId', '==', shift.id)));
+  if (dup.docs.some(d => ['pending_coworker', 'pending_manager'].includes(d.data().status))) throw new Error('This shift already has a swap request waiting');
+  if (to && to.id) {
+    const why = await schedSwapConflict(rid, shift.weekStart, shift.dayIndex, to.id, shift);
+    if (why) throw new Error('Cannot ask ' + to.name + ': ' + why);
+  }
+  const rec = { restaurantId: rid, shiftId: shift.id, weekStart: shift.weekStart, dayIndex: Number(shift.dayIndex), startTime: shift.startTime, endTime: shift.endTime, position: shift.position || '',
+    fromEmpId: from.id, fromName: from.name, toEmpId: to && to.id ? to.id : '', toName: to && to.id ? to.name : '', note: note || '', status: 'pending_coworker', createdAt: serverTimestamp() };
+  const ref = await addDoc(collection(db, 'shiftSwaps'), rec);
+  return ref;
+}
+async function schedSwapAccept(rid, swap, me) {
+  const shiftSnap = await getDoc(doc(db, 'scheduleShifts', swap.shiftId));
+  if (!shiftSnap.exists() || shiftSnap.data().employeeId !== swap.fromEmpId) throw new Error('That shift has changed, so this request is no longer valid');
+  const shift = Object.assign({ id: swap.shiftId }, shiftSnap.data());
+  const why = await schedSwapConflict(rid, swap.weekStart, swap.dayIndex, me.id, shift);
+  if (why) throw new Error('You cannot take this: ' + why);
+  await setDoc(doc(db, 'shiftSwaps', swap.id), { status: 'pending_manager', toEmpId: me.id, toName: me.name, acceptedAt: serverTimestamp() }, { merge: true });
+  await schedSwapNotify(rid, '🔄 Swap needs approval: ' + me.name + ' will take ' + swap.fromName + "'s " + schedShiftDayLabel(swap.weekStart, swap.dayIndex) + ' shift');
+}
+async function schedSwapApprove(rid, swap) {
+  const ref = doc(db, 'scheduleShifts', swap.shiftId);
+  const shiftSnap = await getDoc(ref);
+  if (!shiftSnap.exists() || shiftSnap.data().employeeId !== swap.fromEmpId) throw new Error('That shift was changed or deleted. Decline this request.');
+  const shift = Object.assign({ id: swap.shiftId }, shiftSnap.data());
+  const why = await schedSwapConflict(rid, swap.weekStart, swap.dayIndex, swap.toEmpId, shift);
+  if (why) throw new Error(swap.toName + ' cannot take this: ' + why);
+  await setDoc(ref, { employeeId: swap.toEmpId, employeeName: swap.toName, swappedFromId: swap.fromEmpId, swappedFromName: swap.fromName, swappedAt: Date.now() }, { merge: true });
+  await setDoc(doc(db, 'shiftSwaps', swap.id), { status: 'approved', approvedAt: serverTimestamp() }, { merge: true });
+}
+async function schedSwapSetStatus(swap, status) {
+  await setDoc(doc(db, 'shiftSwaps', swap.id), { status, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+// ---- UI ----
+function schedSwapEl(tag, css, html) { const e = document.createElement(tag); if (css) e.style.cssText = css; if (html != null) e.innerHTML = html; return e; }
+const SWAP_BTN = 'height:34px;padding:0 14px;border-radius:9px;border:none;font-family:var(--font-body);font-size:0.78rem;font-weight:700;cursor:pointer;';
+
+async function schedLoadStaff(rid) {
+  const snap = await getDocs(query(collection(db, 'staffMembers'), where('restaurantId', '==', rid)));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.active !== false).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+}
+
+window.schedOpenSwapModal = async function(rid, preShift) {
+  if (isAdmin) { showToast('Managers edit the schedule directly. Tap a shift to change it.'); return; }
+  document.getElementById('swap-modal')?.remove();
+  const overlay = schedSwapEl('div', 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(6px);');
+  overlay.id = 'swap-modal';
+  const box = schedSwapEl('div', 'background:#fff;border-radius:24px 24px 0 0;width:100%;max-width:520px;padding:24px;max-height:92vh;overflow-y:auto;');
+  box.innerHTML = '<div style="text-align:center;padding:30px;color:var(--ink-muted);">Loading…</div>';
+  overlay.appendChild(box); document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  const close = () => overlay.remove();
+  let staff = [];
+  try { staff = await schedLoadStaff(rid); } catch (e) { box.innerHTML = '<div style="padding:24px;text-align:center;color:var(--red);">Could not load staff.</div>'; return; }
+  const fieldCss = 'width:100%;height:44px;border-radius:10px;border:1.5px solid var(--border);padding:0 12px;font-family:var(--font-body);font-size:0.875rem;background:#fff;color:var(--ink);outline:none;box-sizing:border-box;';
+  const lbl = t => '<label style="display:block;font-size:0.75rem;font-weight:600;color:var(--ink-muted);margin:14px 0 5px;">' + t + '</label>';
+  const myId0 = schedMyStaffId();
+  box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;"><div style="font-family:var(--font-display);font-size:1.05rem;font-weight:700;color:var(--ink);">🔄 Swap a shift</div><button id="swap-x" style="background:var(--cream);border:none;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:1rem;">✕</button></div>'
+    + '<div style="font-size:0.8rem;color:var(--ink-muted);margin-top:6px;">Ask a coworker to take your shift. They accept first, then your manager or chef approves. Nothing changes until it is approved.</div>'
+    + lbl('Who are you?') + '<select id="swap-me" style="' + fieldCss + '"></select>'
+    + lbl('Which shift?') + '<select id="swap-shift" style="' + fieldCss + '"></select>'
+    + lbl('Who should take it?') + '<select id="swap-to" style="' + fieldCss + '"></select>'
+    + lbl('Note (optional)') + '<input id="swap-note" type="text" placeholder="e.g. Doctor appointment" style="' + fieldCss + '">'
+    + '<div id="swap-msg" style="font-size:0.78rem;color:#B71C1C;margin-top:10px;min-height:16px;"></div>'
+    + '<button id="swap-go" style="width:100%;height:48px;margin-top:6px;border-radius:12px;border:none;background:linear-gradient(135deg,#1D9E75,#16856A);color:#fff;font-family:var(--font-body);font-size:0.95rem;font-weight:700;cursor:pointer;">Send swap request</button>';
+  box.querySelector('#swap-x').onclick = close;
+  const meSel = box.querySelector('#swap-me'), shSel = box.querySelector('#swap-shift'), toSel = box.querySelector('#swap-to'), msg = box.querySelector('#swap-msg');
+  staff.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; if (s.id === myId0) o.selected = true; meSel.appendChild(o); });
+  if (!myId0) { const o = document.createElement('option'); o.value = ''; o.textContent = 'Choose your name…'; o.selected = true; meSel.insertBefore(o, meSel.firstChild); }
+  let myShifts = [];
+  const fillTo = () => {
+    toSel.innerHTML = ''; const any = document.createElement('option'); any.value = ''; any.textContent = '👥 Anyone (open to all coworkers)'; toSel.appendChild(any);
+    staff.filter(s => s.id !== meSel.value).forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; toSel.appendChild(o); });
+  };
+  const loadShifts = async () => {
+    shSel.innerHTML = ''; msg.textContent = ''; myShifts = []; fillTo();
+    if (!meSel.value) { shSel.innerHTML = '<option value="">Choose your name first</option>'; return; }
+    try {
+      const snap = await getDocs(query(collection(db, 'scheduleShifts'), where('restaurantId', '==', rid), where('employeeId', '==', meSel.value)));
+      const minStart = Date.now() + SWAP_MIN_HOURS * 36e5;
+      myShifts = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => !s.isOff && schedShiftStartMs(s.weekStart, s.dayIndex, s.startTime) >= minStart)
+        .sort((a, b) => schedShiftStartMs(a.weekStart, a.dayIndex, a.startTime) - schedShiftStartMs(b.weekStart, b.dayIndex, b.startTime));
+    } catch (e) { msg.textContent = 'Could not load your shifts.'; return; }
+    if (!myShifts.length) { shSel.innerHTML = '<option value="">No shifts more than ' + SWAP_MIN_HOURS + ' hours away</option>'; return; }
+    myShifts.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = schedShiftDayLabel(s.weekStart, s.dayIndex) + '  ' + schedFmt12h(s.startTime) + '–' + schedFmt12h(s.endTime) + (s.position ? '  · ' + s.position : ''); if (preShift && preShift.id === s.id) o.selected = true; shSel.appendChild(o); });
+  };
+  meSel.onchange = loadShifts;
+  await loadShifts();
+  box.querySelector('#swap-go').onclick = async function() {
+    const me = staff.find(s => s.id === meSel.value), shift = myShifts.find(s => s.id === shSel.value), to = staff.find(s => s.id === toSel.value);
+    if (!me) { msg.textContent = 'Choose your name.'; return; }
+    if (!shift) { msg.textContent = 'Choose a shift to swap.'; return; }
+    this.disabled = true; this.textContent = 'Sending…'; msg.textContent = '';
+    try {
+      try { localStorage.setItem('cnp-staff-doc-id', me.id); } catch (e) {}
+      await schedSwapCreate(rid, shift, { id: me.id, name: me.name }, to ? { id: to.id, name: to.name } : null, box.querySelector('#swap-note').value.trim());
+      showToast(to ? '✅ Request sent to ' + to.name : '✅ Request sent to your coworkers');
+      close(); schedRenderSwapPanel(rid);
+    } catch (e) { msg.textContent = e.message || 'Could not send the request.'; this.disabled = false; this.textContent = 'Send swap request'; }
+  };
+};
+
+async function schedRenderSwapPanel(rid) {
+  const host = document.getElementById('sched-swap-panel'); if (!host) return;
+  let swaps = [];
+  try { const snap = await getDocs(query(collection(db, 'shiftSwaps'), where('restaurantId', '==', rid))); swaps = snap.docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { host.innerHTML = ''; return; }
+  const myId = schedMyStaffId();
+  const desc = s => '<b>' + schedEsc(s.fromName) + '</b> → <b>' + schedEsc(s.toName || 'anyone') + '</b> · ' + schedShiftDayLabel(s.weekStart, s.dayIndex) + ' · ' + schedFmt12h(s.startTime) + '–' + schedFmt12h(s.endTime) + (s.position ? ' · ' + schedEsc(s.position) : '');
+  const cardCss = 'background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;';
+  const mk = (s, extra, btns) => { const c = schedSwapEl('div', cardCss + (extra || '')); c.appendChild(schedSwapEl('div', 'font-size:0.82rem;flex:1;min-width:200px;', desc(s) + (s.note ? '<div style="font-size:0.72rem;color:var(--ink-muted);margin-top:2px;">“' + schedEsc(s.note) + '”</div>' : ''))); const r = schedSwapEl('div', 'display:flex;gap:6px;flex-wrap:wrap;'); btns.forEach(b => r.appendChild(b)); c.appendChild(r); return c; };
+  const btn = (label, css, fn) => { const b = schedSwapEl('button', SWAP_BTN + css, label); b.onclick = async function() { this.disabled = true; try { await fn(); } catch (e) { showToast(e.message || 'Something went wrong', 'error'); } schedRenderSwapPanel(rid); if (window._schedWeekStart) schedRenderGrid(rid); }; return b; };
+  const sections = [];
+  const by = st => swaps.filter(s => s.status === st);
+  if (isAdmin) {
+    const need = by('pending_manager'), wait = by('pending_coworker');
+    if (need.length) sections.push(['🔔 Swaps waiting for your approval (' + need.length + ')', need.map(s => mk(s, 'border-color:#F2A623;background:#FFFBF0;', [
+      btn('✅ Approve', 'background:#1D9E75;color:#fff;', async () => { await schedSwapApprove(rid, s); showToast('✅ Swap approved. Schedule updated.'); }),
+      btn('Decline', 'background:#FFF0F0;color:#E53935;', async () => { await schedSwapSetStatus(s, 'rejected'); showToast('Swap declined'); })]))]);
+    if (wait.length) sections.push(['⏳ Waiting for a coworker to accept (' + wait.length + ')', wait.map(s => mk(s, 'opacity:.85;', [btn('Cancel', 'background:#F1F3F2;color:#5F6B66;', async () => { await schedSwapSetStatus(s, 'cancelled'); })]))]);
+  } else if (myId) {
+    const forMe = swaps.filter(s => s.status === 'pending_coworker' && s.fromEmpId !== myId && (s.toEmpId === myId || !s.toEmpId));
+    const mine = swaps.filter(s => s.fromEmpId === myId && ['pending_coworker', 'pending_manager'].includes(s.status));
+    const done = swaps.filter(s => (s.fromEmpId === myId || s.toEmpId === myId) && ['approved', 'rejected', 'declined'].includes(s.status)).slice(0, 3);
+    if (forMe.length) {
+      const meName = (window._schedStaff || []).find(x => x.id === myId)?.name || '';
+      sections.push(['🔄 A coworker asked you to take a shift (' + forMe.length + ')', forMe.map(s => mk(s, 'border-color:#1D9E75;background:#F0FAF5;', [
+        btn('✅ I\'ll take it', 'background:#1D9E75;color:#fff;', async () => { let nm = meName; if (!nm) { const st = await schedLoadStaff(rid); nm = (st.find(x => x.id === myId) || {}).name || 'Coworker'; } await schedSwapAccept(rid, s, { id: myId, name: nm }); showToast('✅ Accepted. Waiting for your manager to approve.'); })]
+        .concat(s.toEmpId === myId ? [btn('No thanks', 'background:#F1F3F2;color:#5F6B66;', async () => { await schedSwapSetStatus(s, 'declined'); })] : [])))]);
+    }
+    if (mine.length) sections.push(['📤 Your swap requests', mine.map(s => mk(s, '', [schedSwapEl('span', 'font-size:0.75rem;font-weight:700;color:' + (s.status === 'pending_manager' ? '#8A5A00' : '#5F6B66') + ';align-self:center;', s.status === 'pending_manager' ? '⏳ Waiting for manager approval' : '⏳ Waiting for ' + schedEsc(s.toName || 'a coworker')), btn('Cancel', 'background:#F1F3F2;color:#5F6B66;', async () => { await schedSwapSetStatus(s, 'cancelled'); })]))]);
+    if (done.length) sections.push(['Recent', done.map(s => mk(s, 'opacity:.8;', [schedSwapEl('span', 'font-size:0.75rem;font-weight:700;color:' + (s.status === 'approved' ? '#0A5C3F' : '#B71C1C') + ';', s.status === 'approved' ? '✅ Approved' : '❌ Not approved')]))]);
+  }
+  host.innerHTML = '';
+  sections.forEach(sec => { host.appendChild(schedSwapEl('div', 'font-size:0.8rem;font-weight:800;color:var(--ink);margin:4px 0 8px;', sec[0])); sec[1].forEach(c => host.appendChild(c)); });
+  if (sections.length) host.appendChild(schedSwapEl('div', 'height:8px;'));
 }
 
 function schedOpenShiftModal(rid, existingShift, preEmployeeId, preDayIndex) {
