@@ -2639,7 +2639,7 @@ function renderPrepList(main, userData) {
                 <option value="Deep clean">Deep clean</option>
               </select>
             </div>
-            <input type="text" id="new-cat-assignee" class="form-input-small" placeholder="Assign to staff (e.g. John)">
+            <select id="new-cat-assignee" class="form-input-small" style="height:42px;background:var(--cream);"><option value="">Assign to employee...</option></select>
           </div>
           <select id="new-cat-restaurant" style="height:42px;padding:0 14px;border:1.5px solid var(--border);border-radius:8px;font-family:var(--font-body);font-size:0.875rem;background:var(--cream);color:var(--ink);outline:none;width:100%;margin-bottom:10px;">
             <option value="">Assign to restaurant...</option>
@@ -2654,11 +2654,13 @@ function renderPrepList(main, userData) {
     </div>
   `;
   loadPrepCategories(userData);
+  prepFillAssignee();
+  const _ncr = document.getElementById('new-cat-restaurant'); if (_ncr) _ncr.addEventListener('change', prepFillAssignee);
   if (isAdmin) {
     loadRestaurantsForSelect('new-cat-restaurant'); setTimeout(() => { const s = document.getElementById('new-cat-restaurant'); if(s && window._viewingRestaurantId) s.value = window._viewingRestaurantId; }, 700);
     setTimeout(() => {
       const sel = document.getElementById('new-cat-restaurant');
-      if (sel && window._viewingRestaurantId) sel.value = window._viewingRestaurantId;
+      if (sel && window._viewingRestaurantId) { sel.value = window._viewingRestaurantId; prepFillAssignee(); }
     }, 700);
   }
 }
@@ -2719,6 +2721,48 @@ window.toggleAddCategory = function() {
   const isOpen = form.style.display !== 'none';
   form.style.display = isOpen ? 'none' : 'block';
   btn.textContent = isOpen ? '+ Add category' : '✕ Cancel';
+}
+
+// ── Employee name dropdowns (active employees of the restaurant) ──
+async function staffNamesFor(rid) {
+  try {
+    if (!rid) return [];
+    const snap = await getDocs(query(collection(db,'staffMembers'), where('restaurantId','==',rid), where('active','==',true)));
+    return snap.docs.map(d => d.data().name).filter(Boolean).sort((a,b) => a.localeCompare(b));
+  } catch (e) { return []; }
+}
+function staffOptionsHtml(names, current, placeholder) {
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  let h = '<option value="">' + esc(placeholder) + '</option>';
+  const list = names.slice();
+  if (current && !list.includes(current)) list.unshift(current);   // keep an older/typed name visible
+  list.forEach(n => { h += '<option value="' + esc(n) + '"' + (n === current ? ' selected' : '') + '>' + esc(n) + '</option>'; });
+  return h;
+}
+window.prepFillAssignee = async function() {
+  const sel = document.getElementById('new-cat-assignee');
+  if (!sel || sel.tagName !== 'SELECT') return;
+  const rid = isAdmin ? (document.getElementById('new-cat-restaurant')?.value || currentRestaurantId()) : currentRestaurantId();
+  const names = await staffNamesFor(rid);
+  sel.innerHTML = staffOptionsHtml(names, '', names.length ? 'Assign to employee...' : 'No employees yet (add them on the Staff page)');
+};
+// Small dropdown dialog; calls onPick(name or '') on Save
+function staffPickDialog(title, names, current, onPick) {
+  document.getElementById('staff-pick-dlg')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'staff-pick-dlg';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px);';
+  ov.innerHTML = '<div style="background:#fff;border-radius:18px;width:100%;max-width:360px;padding:24px;">'
+    + '<div id="spd-title" style="font-family:var(--font-display);font-size:1.05rem;font-weight:700;color:var(--ink);margin-bottom:14px;"></div>'
+    + '<select id="spd-sel" style="width:100%;height:46px;border-radius:10px;border:1.5px solid var(--border);padding:0 12px;font-family:var(--font-body);font-size:0.9rem;background:#fff;margin-bottom:16px;">'
+    + staffOptionsHtml(names, current, names.length ? '(Not assigned)' : '(No employees yet. Add them on the Staff page)') + '</select>'
+    + '<div style="display:flex;gap:8px;"><button id="spd-ok" style="flex:1;height:44px;border-radius:10px;border:none;background:var(--green);color:#fff;font-family:var(--font-body);font-weight:700;cursor:pointer;">Save</button>'
+    + '<button id="spd-no" style="height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--ink-muted);cursor:pointer;font-family:var(--font-body);">Cancel</button></div></div>';
+  ov.querySelector('#spd-title').textContent = title;
+  document.body.appendChild(ov);
+  ov.querySelector('#spd-no').onclick = () => ov.remove();
+  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+  ov.querySelector('#spd-ok').onclick = () => { const v = ov.querySelector('#spd-sel').value; ov.remove(); onPick(v); };
 }
 
 window.addPrepCategory = async function() {
@@ -3257,13 +3301,16 @@ window.addPrepItem = async function(catId, restaurantId) {
 }
 
 window.editCatAssignee = async function(catId, current) {
-  const name = prompt('Assign category to:', current);
-  if (name === null) return;
-  try {
-    await setDoc(doc(db,'prepCategories',catId),{assignedTo: name.trim()},{merge:true});
-    showToast('Updated!');
-    loadPrepCategories(window._userData);
-  } catch(e) { showToast('Error', 'error'); }
+  let rid = currentRestaurantId();
+  try { const c = await getDoc(doc(db,'prepCategories',catId)); if (c.exists() && c.data().restaurantId) rid = c.data().restaurantId; } catch (e) {}
+  const names = await staffNamesFor(rid);
+  staffPickDialog('Assign this category to:', names, current || '', async (name) => {
+    try {
+      await setDoc(doc(db,'prepCategories',catId),{assignedTo: name},{merge:true});
+      showToast('Updated!');
+      loadPrepCategories(window._userData);
+    } catch(e) { showToast('Error', 'error'); }
+  });
 }
 
 window.deletePrepCategory = async function(catId) {
@@ -5532,6 +5579,7 @@ async function loadInvCategories(userData) {
     const savedName = sessionStorage.getItem('inv-counter-name');
     const nameInp = document.getElementById('inv-counter-name-input');
     if (savedName && nameInp) nameInp.value = savedName;
+    invUpgradeCounterDropdown();
 
     // Restore open categories
     openInvCats.forEach(catId => {
@@ -5582,6 +5630,20 @@ window.toggleInvCat = function(id) {
   chev.classList.toggle('open', !isOpen);
 }
 
+window.invUpgradeCounterDropdown = async function() {
+  const inp = document.getElementById('inv-counter-name-input');
+  if (!inp || inp.tagName === 'SELECT') return;
+  const names = await staffNamesFor(currentRestaurantId());
+  if (!names.length) return;                       // no employees yet: keep the typing box
+  const cur = sessionStorage.getItem('inv-counter-name') || '';
+  const sel = document.createElement('select');
+  sel.id = 'inv-counter-name-input';
+  sel.style.cssText = 'height:36px;border-radius:8px;border:1px solid var(--border);background:var(--cream);padding:0 12px;font-family:var(--font-body);font-size:0.875rem;flex:1;min-width:150px;';
+  sel.innerHTML = staffOptionsHtml(names, cur, 'Choose your name...');
+  sel.onchange = () => setInvCounterName(sel.value);
+  inp.replaceWith(sel);
+};
+
 window.setInvCounterName = function(name) {
   const trimmed = name.trim();
   sessionStorage.setItem('inv-counter-name', trimmed);
@@ -5597,6 +5659,7 @@ window.invStep = function(itemId, delta) {
   // Get name from session storage or input bar
   let name = sessionStorage.getItem('inv-counter-name') || document.getElementById('inv-counter-name-input')?.value.trim() || '';
   // If still no name, ask once
+  if (!name && document.getElementById('inv-counter-name-input')?.tagName === 'SELECT') { showToast('Choose your name at the top first', 'error'); return; }
   if (!name) {
     name = prompt('Your name: (saved for this session)');
     if (!name) return;
@@ -13024,35 +13087,21 @@ async function thRefreshTasks(rid, myName) {
 }
 
 window.thAssignTask = async function(taskId, current, rid, myName) {
-  // Get staff list
-  const staffSnap = await getDocs(query(collection(db,'staffMembers'), where('restaurantId','==',rid)));
-  const staffList = staffSnap.docs.map(d => d.data().name).filter(Boolean);
-
-  const options = ['(Unassigned)', ...staffList];
-  const selected = prompt(
-    'Assign task to:\n' + options.map((s,i) => `${i}. ${s}`).join('\n') + '\n\nEnter number:',
-    current ? options.indexOf(current).toString() : '0'
-  );
-
-  if (selected === null) return;
-  const idx = parseInt(selected);
-  if (isNaN(idx) || idx < 0 || idx >= options.length) return;
-
-  const assignedTo = idx === 0 ? null : options[idx];
-
-  await setDoc(doc(db,'teamTasks',taskId), { assignedTo }, {merge:true});
-
-  if (assignedTo) {
-    await addDoc(collection(db,'notifications'), {
-      type: 'task-assigned',
-      message: `📋 Task assigned to ${assignedTo} by Chef Nek`,
-      restaurantId: rid,
-      read: false,
-      createdAt: serverTimestamp()
-    });
-  }
-
-  thRefreshTasks(rid, myName);
+  const names = await staffNamesFor(rid);
+  staffPickDialog('Assign task to:', names, current || '', async (picked) => {
+    const assignedTo = picked || null;
+    await setDoc(doc(db,'teamTasks',taskId), { assignedTo }, {merge:true});
+    if (assignedTo) {
+      await addDoc(collection(db,'notifications'), {
+        type: 'task-assigned',
+        message: `📋 Task assigned to ${assignedTo} by Chef Nek`,
+        restaurantId: rid,
+        read: false,
+        createdAt: serverTimestamp()
+      });
+    }
+    thRefreshTasks(rid, myName);
+  });
 };
 
 window.thToggleTask = async function(taskId, done, rid, myName) {
