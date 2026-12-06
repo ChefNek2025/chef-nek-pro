@@ -11299,6 +11299,7 @@ async function loadTempLogData() {
       tempInput.value = isRecorded ? temp : '';
       tempInput.placeholder = eq.target+'°F';
       tempInput.style.cssText = 'width:90px;height:44px;border-radius:10px;border:1.5px solid var(--border);font-family:var(--font-body);font-size:1.1rem;font-weight:700;text-align:center;outline:none;color:var(--ink);';
+      tempInput.onfocus = () => tlRequireChecker(tempInput);
       tempInput.oninput = () => {
         const val = parseFloat(tempInput.value);
         if (isNaN(val)) return;
@@ -11374,6 +11375,21 @@ async function loadTempLogData() {
   }
 }
 
+// Tapping a temperature box requires choosing who is doing the check first
+window.tlRequireChecker = async function(inputEl) {
+  if (sessionStorage.getItem('cnp-temp-checker-name')) return;
+  if (window._tlAsking) return;
+  window._tlAsking = true;
+  inputEl.blur();
+  const name = await askEmployeeName('Who is checking temperatures?', '');
+  window._tlAsking = false;
+  if (!name) { showToast('Choose who is doing the check first', 'error'); return; }
+  try { sessionStorage.setItem('cnp-temp-checker-name', name); } catch (e) {}
+  const d = document.getElementById('tl-checker-name-display'); if (d) d.textContent = name;
+  showToast('✅ Checking as ' + name);
+  setTimeout(() => inputEl.focus(), 50);
+};
+
 window.saveTempReading = async function(equipId, equipName, type, min, max) {
   const input = document.getElementById('tl-input-'+equipId);
   const temp = parseFloat(input?.value);
@@ -11448,7 +11464,7 @@ window.addFoodTempCheck = function() {
   row.id = id;
   row.style.cssText = 'display:flex;align-items:center;gap:8px;background:var(--white);border:1px solid var(--border);border-radius:12px;padding:10px 14px;flex-wrap:wrap;';
   row.innerHTML = '<input type="text" placeholder="Food item (e.g. Cooked Chicken)" class="form-input-small" style="flex:1;min-width:140px;">'
-    + '<div style="position:relative;"><span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:0.8rem;color:var(--ink-muted);">°F</span><input type="number" placeholder="Temp" class="form-input-small" style="width:80px;padding-left:26px;" id="food-temp-'+id+'" oninput="checkFoodTemp(this)"></div>'
+    + '<div style="position:relative;"><span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:0.8rem;color:var(--ink-muted);">°F</span><input type="number" placeholder="Temp" class="form-input-small" style="width:80px;padding-left:26px;" id="food-temp-'+id+'" onfocus="tlRequireChecker(this)" oninput="checkFoodTemp(this)"></div>'
     + '<select class="form-input-small" style="height:38px;padding:0 8px;" id="food-type-'+id+'"><option value="cooked">Cooked (≥165°F)</option><option value="hot-hold">Hot hold (≥140°F)</option><option value="cold">Cold (≤40°F)</option></select>'
     + '<button onclick="saveFoodCheck(\''+id+'\')" style="height:36px;padding:0 12px;border-radius:8px;background:var(--green);color:#fff;border:none;font-family:var(--font-body);font-size:0.8rem;font-weight:600;cursor:pointer;">Log</button>'
     + '<button onclick="document.getElementById(\''+id+'\').remove()" style="height:36px;padding:0 10px;border-radius:8px;border:0.5px solid var(--border);background:transparent;color:var(--ink-muted);cursor:pointer;">✕</button>';
