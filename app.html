@@ -12516,7 +12516,8 @@ function renderTeamHub(main, userData) {
         const btn = document.createElement('button');
         btn.style.cssText = 'height:38px;padding:0 16px;border-radius:10px;border:1.5px solid #F2A623;background:#FAEEDA;color:#854F0B;font-family:var(--font-body);font-size:0.875rem;font-weight:600;cursor:pointer;';
         btn.textContent = name;
-        btn.onclick = () => {
+        btn.onclick = async () => {
+          if (!(await empVerify({ id: d.id, ...d.data() }))) return;
           localStorage.setItem('cnp-staff-name', name);
           // Store the restaurant ID + doc id from the staff record so queries work correctly
           const staffData = d.data();
@@ -13714,7 +13715,14 @@ function renderStaff(main, userData) {
   titleDiv.innerHTML = '<h1 class="page-title">👥 Staff Register</h1><p class="page-sub">Register your team members</p>';
   headerRow.appendChild(titleDiv);
 
-  if (isAdmin) {
+  if (!isAdmin) {
+    const mgrBtn = document.createElement('button');
+    mgrBtn.style.cssText = 'height:40px;padding:0 14px;border-radius:12px;border:1.5px dashed var(--border);background:transparent;color:var(--ink-muted);font-family:var(--font-body);font-size:0.82rem;font-weight:700;cursor:pointer;';
+    mgrBtn.textContent = schedMgrUnlocked(rid) ? '🔓 Manager mode on · tap to lock' : '🔐 I\'m the manager';
+    mgrBtn.onclick = async () => { if (schedMgrUnlocked(rid)) schedLockManager(rid); else await schedUnlockManager(rid); renderStaff(main, userData); };
+    headerRow.appendChild(mgrBtn);
+  }
+  if (isAdmin || schedMgrUnlocked(rid)) {
     const addBtn = document.createElement('button');
     addBtn.className = 'form-btn-small';
     addBtn.textContent = '+ Add employee';
@@ -13935,8 +13943,8 @@ async function staffLoad(rid) {
       statusBadge.textContent = isActive ? '✅ Active' : '⏸ Inactive';
       card.appendChild(statusBadge);
 
-      // Admin buttons
-      if (isAdmin) {
+      // Admin / manager buttons
+      if (isAdmin || schedMgrUnlocked(rid)) {
         const btnRow = document.createElement('div');
         btnRow.style.cssText = 'display:flex;gap:6px;';
 
@@ -14066,6 +14074,7 @@ window.showNotifications = async function() {
 window.staffCheckIn = async function(i) {
   const staff = window._staffList[i];
   if (!staff) return;
+  if (!(await empVerify(staff))) return;
   const rid = currentRestaurantId() || window._userData?.uid;
   localStorage.setItem('cnp-staff-name', staff.name);
 
@@ -14122,6 +14131,7 @@ window.staffShowForm = function(editIndex) {
     ['sf-station', 'text', 'Station', 'e.g. Grill, Prep, Front', s?.station||''],
     ['sf-start', 'date', 'Start date', '', s?.startDate||''],
     ['sf-emergency', 'text', 'Emergency contact', 'Name & phone', s?.emergencyContact||''],
+    ['sf-pin', 'text', s?.pinHash ? 'Employee PIN (set. Type a new one to change)' : 'Employee PIN (4 to 6 digits)', 'Blank = last 4 digits of phone', ''],
   ];
 
   fields.forEach(([id, type, label, placeholder, val]) => {
@@ -14136,6 +14146,7 @@ window.staffShowForm = function(editIndex) {
     inp.style.width = '100%';
     inp.placeholder = placeholder;
     inp.value = val;
+    if (id === 'sf-pin') { inp.inputMode = 'numeric'; inp.maxLength = 6; inp.autocomplete = 'off'; }
     div.appendChild(lbl);
     div.appendChild(inp);
     grid.appendChild(div);
@@ -14194,6 +14205,10 @@ window.staffSave = async function(existingId) {
   if (!name) { showToast('Name is required','error'); return; }
   const rid = currentRestaurantId();
   const data = { name, phone, role, station, startDate, emergencyContact:emergency, restaurantId:rid, active:true };
+  const pinVal = document.getElementById('sf-pin')?.value.trim();
+  if (pinVal && !/^\d{4,6}$/.test(pinVal)) { showToast('PIN must be 4 to 6 digits','error'); return; }
+  if (pinVal) Object.assign(data, await empMakePinFields(pinVal));
+  else if (!existingId && empLast4(phone)) Object.assign(data, await empMakePinFields(empLast4(phone)));
   try {
     if (existingId) {
       await setDoc(doc(db,'staffMembers',existingId), data, {merge:true});
@@ -14201,7 +14216,7 @@ window.staffSave = async function(existingId) {
     } else {
       data.createdAt = serverTimestamp();
       await addDoc(collection(db,'staffMembers'), data);
-      showToast(name + ' added to team!');
+      showToast(name + ' added to team!' + (data.pinHash ? (pinVal ? ' PIN saved.' : ' PIN is the last 4 digits of the phone.') : ' Add a phone number or PIN so they can check in.'));
     }
     document.getElementById('staff-form-area').innerHTML = '';
     staffLoad(rid);
@@ -14520,7 +14535,7 @@ async function schedRenderGrid(rid) {
             const shiftEl = document.createElement('div');
             shiftEl.style.cssText = 'background:#EDFAF4;border-left:3px solid #1D9E75;border-radius:6px;padding:4px 7px;margin-bottom:4px;cursor:pointer;';
             shiftEl.innerHTML = `<div style="font-size:0.68rem;font-weight:800;color:#0A5C3F;">${schedFmt12h(sh.startTime)}–${schedFmt12h(sh.endTime)}</div><div style="font-size:0.65rem;color:#1D7A55;font-weight:500;">${sh.position} · ${hrs}h</div>`;
-            shiftEl.addEventListener('click', e=>{e.stopPropagation(); if (isAdmin) { schedOpenShiftModal(rid,sh,emp.id,di); } else if (schedMyStaffId() && schedMyStaffId()===emp.id) { schedOpenSwapModal(rid, sh); } else { showToast('Tap one of your own shifts to ask for a swap'); }});
+            shiftEl.addEventListener('click', e=>{e.stopPropagation(); if (isAdmin) { schedOpenShiftModal(rid,sh,emp.id,di); } else if (schedMyStaffId() && schedMyStaffId()===emp.id) { schedOpenSwapModal(rid, sh); } else if (!schedMyStaffId()) { schedOpenSwapModal(rid, sh); } else { showToast('Tap one of your own shifts to ask for a swap'); }});
             cell.appendChild(shiftEl);
           }
         });
@@ -14563,7 +14578,7 @@ function schedTimesOverlap(a, b) {
   if (ae <= as) ae += 1440; if (be <= bs) be += 1440;
   return as < be && bs < ae;
 }
-function schedMyStaffId() { try { return localStorage.getItem('cnp-staff-doc-id') || ''; } catch (e) { return ''; } }
+function schedMyStaffId() { try { const id = localStorage.getItem('cnp-staff-doc-id') || ''; return empVerified(id) ? id : ''; } catch (e) { return ''; } }
 
 // Returns '' when the coworker is free, otherwise the reason they cannot take the shift
 async function schedSwapConflict(rid, weekStart, dayIndex, empId, shift) {
@@ -14674,7 +14689,10 @@ window.schedOpenSwapModal = async function(rid, preShift) {
     if (!myShifts.length) { shSel.innerHTML = '<option value="">No shifts more than ' + SWAP_MIN_HOURS + ' hours away</option>'; return; }
     myShifts.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = schedShiftDayLabel(s.weekStart, s.dayIndex) + '  ' + schedFmt12h(s.startTime) + '–' + schedFmt12h(s.endTime) + (s.position ? '  · ' + s.position : ''); if (preShift && preShift.id === s.id) o.selected = true; shSel.appendChild(o); });
   };
-  meSel.onchange = loadShifts;
+  meSel.onchange = async () => {
+    if (meSel.value) { const st = staff.find(s => s.id === meSel.value); if (!(await empVerify(st))) { meSel.value = ''; } }
+    await loadShifts();
+  };
   await loadShifts();
   box.querySelector('#swap-go').onclick = async function() {
     const me = staff.find(s => s.id === meSel.value), shift = myShifts.find(s => s.id === shSel.value), to = staff.find(s => s.id === toSel.value);
@@ -14682,7 +14700,7 @@ window.schedOpenSwapModal = async function(rid, preShift) {
     if (!shift) { msg.textContent = 'Choose a shift to swap.'; return; }
     this.disabled = true; this.textContent = 'Sending…'; msg.textContent = '';
     try {
-      try { localStorage.setItem('cnp-staff-doc-id', me.id); } catch (e) {}
+      if (!(await empVerify(me))) { this.disabled = false; this.textContent = 'Send swap request'; return; }
       await schedSwapCreate(rid, shift, { id: me.id, name: me.name }, to ? { id: to.id, name: to.name } : null, box.querySelector('#swap-note').value.trim());
       showToast(to ? '✅ Request sent to ' + to.name : '✅ Request sent to your coworkers');
       close(); schedRenderSwapPanel(rid);
@@ -14764,7 +14782,7 @@ async function schedRenderSwapPanel(rid) {
     const sel = schedSwapEl('select', 'height:36px;border-radius:9px;border:1.5px solid var(--border);padding:0 8px;font-size:0.82rem;background:#fff;');
     sel.innerHTML = '<option value="">Choose your name…</option>';
     try { (await schedLoadStaff(rid)).forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; sel.appendChild(o); }); } catch (e) {}
-    sel.onchange = () => { if (sel.value) { try { localStorage.setItem('cnp-staff-doc-id', sel.value); } catch (e) {} schedRenderSwapPanel(rid); } };
+    sel.onchange = async () => { if (sel.value) { const st = (await schedLoadStaff(rid)).find(x => x.id === sel.value); if (await empVerify(st)) schedRenderSwapPanel(rid); else sel.value = ''; } };
     box.appendChild(sel); host.appendChild(box);
   }
   sections.forEach(sec => { host.appendChild(schedSwapEl('div', 'font-size:0.8rem;font-weight:800;color:var(--ink);margin:4px 0 8px;', sec[0])); sec[1].forEach(c => host.appendChild(c)); });
@@ -14780,6 +14798,45 @@ async function schedRenderSwapPanel(rid) {
     b.onclick = () => schedSetManagerPin(rid);
     row.appendChild(b); host.appendChild(row);
   }
+}
+
+// ============================================
+// EMPLOYEE PINs — owner/manager sets one per employee (default: last 4 digits of phone)
+// ============================================
+async function empHashPin(salt, pin) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + '|' + pin));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function empLast4(phone) { const d = String(phone || '').replace(/\D/g, ''); return d.length >= 4 ? d.slice(-4) : ''; }
+async function empMakePinFields(pin) {
+  const salt = Array.from(crypto.getRandomValues(new Uint8Array(8))).map(b => b.toString(16).padStart(2, '0')).join('');
+  return { pinSalt: salt, pinHash: await empHashPin(salt, pin), pinUpdatedAt: Date.now() };
+}
+async function empPinMatches(staff, pin) {
+  if (staff.pinHash) return (await empHashPin(staff.pinSalt || '', pin)) === staff.pinHash;
+  const l4 = empLast4(staff.phone); if (l4) return pin === l4;   // older employees: last 4 of phone until a PIN is set
+  return true;
+}
+function empNeedsPin(staff) { return !!(staff.pinHash || empLast4(staff.phone)); }
+function empVerified(id) { try { return !!id && sessionStorage.getItem('cnp-emp-ok') === id; } catch (e) { return false; } }
+function empMarkVerified(id) { try { sessionStorage.setItem('cnp-emp-ok', id); localStorage.setItem('cnp-staff-doc-id', id); } catch (e) {} }
+// Asks for the employee's PIN. Resolves true when this person is verified for the session.
+async function empVerify(staff) {
+  if (!staff || !staff.id) return false;
+  if (empVerified(staff.id)) return true;
+  if (!empNeedsPin(staff)) { empMarkVerified(staff.id); showToast('No PIN is set for you yet. Ask your manager to set one.'); return true; }
+  const key = 'cnp-pinlock-' + staff.id; let st = { n: 0, until: 0 };
+  try { st = JSON.parse(localStorage.getItem(key) || '') || st; } catch (e) {}
+  if (st.until && Date.now() < st.until) { showToast('Too many wrong PINs. Try again in ' + Math.ceil((st.until - Date.now()) / 60000) + ' min, or ask your manager.', 'error'); return false; }
+  const first = String(staff.name || '').split(' ')[0];
+  const pin = await schedAskPin('Hi ' + schedEsc(first) + ', enter your PIN', 'Your manager set it. Many people use the last 4 digits of their phone number.');
+  if (pin === null) return false;
+  if (await empPinMatches(staff, pin)) { try { localStorage.removeItem(key); } catch (e) {} empMarkVerified(staff.id); return true; }
+  st.n = (st.n || 0) + 1;
+  if (st.n >= 5) { st = { n: 0, until: Date.now() + 5 * 60000 }; showToast('Too many wrong PINs. Locked for 5 minutes.', 'error'); }
+  else showToast('Wrong PIN. ' + (5 - st.n) + ' tries left.', 'error');
+  try { localStorage.setItem(key, JSON.stringify(st)); } catch (e) {}
+  return false;
 }
 
 function schedOpenShiftModal(rid, existingShift, preEmployeeId, preDayIndex) {
