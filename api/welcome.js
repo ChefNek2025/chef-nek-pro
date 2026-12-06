@@ -66,7 +66,7 @@ module.exports = async function handler(req, res) {
     : 'Your plan: free trial';
   const loginUrl = 'https://chefnekpro.com/app';
 
-  const text = `Welcome to Chef Nek Pro, ${restaurant}!\n\nYour account is ready.\n\nLogin page: ${loginUrl}\nEmail: ${to}\nTemporary password: ${password}\n${managerPin ? `Manager PIN: ${managerPin} (tap "I'm the owner / manager" in the app to add and edit your recipes, schedule, prep lists and more)\n` : ''}\n${planLine}\n\nSign in with the temporary password. If you forget it, tap "Forgot password" on the login page and we will email you a reset link.\n\nQuestions? Just reply to this email.\n\nChef Nek\nChef Nek Pro`;
+  const text = `Welcome to Chef Nek Pro, ${restaurant}!\n\nYour account is ready.\n\nLogin page: ${loginUrl}\nEmail: ${to}\nTemporary password: ${password}\n${managerPin ? `Manager setup code: ${managerPin} (use it once: tap "I'm the owner / manager" in the app, enter this code, then create your OWN PIN)\n` : ''}\n${planLine}\n\nSign in with the temporary password. If you forget it, tap "Forgot password" on the login page and we will email you a reset link.\n\nQuestions? Just reply to this email.\n\nChef Nek\nChef Nek Pro`;
   const html = `<div style="font-family:Arial,sans-serif;max-width:520px;color:#222">
     <h2 style="color:#0F6E56;margin:0 0 6px">Welcome to Chef Nek Pro 🍳</h2>
     <p style="margin:0 0 16px;color:#555">${esc(restaurant)}, your account is ready.</p>
@@ -74,9 +74,9 @@ module.exports = async function handler(req, res) {
       <tr><td style="padding:10px 14px;color:#666;width:150px">Login page</td><td style="padding:10px 14px"><a href="${loginUrl}">${loginUrl}</a></td></tr>
       <tr><td style="padding:10px 14px;color:#666">Email</td><td style="padding:10px 14px"><b>${esc(to)}</b></td></tr>
       <tr><td style="padding:10px 14px;color:#666">Temporary password</td><td style="padding:10px 14px"><b style="font-family:monospace;font-size:15px">${esc(password)}</b></td></tr>
-      ${managerPin ? `<tr><td style="padding:10px 14px;color:#666">Manager PIN</td><td style="padding:10px 14px"><b style="font-family:monospace;font-size:15px">${esc(managerPin)}</b></td></tr>` : ''}
+      ${managerPin ? `<tr><td style="padding:10px 14px;color:#666">Manager setup code</td><td style="padding:10px 14px"><b style="font-family:monospace;font-size:15px">${esc(managerPin)}</b></td></tr>` : ''}
     </table>
-    ${managerPin ? `<p style="margin:10px 0 0;color:#555;font-size:13px">After you sign in, tap <b>I'm the owner / manager</b> in the menu and enter your Manager PIN. That unlocks adding and editing recipes, schedules, prep lists, inventory and your team. You can change the PIN there.</p>` : ''}
+    ${managerPin ? `<p style="margin:10px 0 0;color:#555;font-size:13px">After you sign in, tap <b>I'm the owner / manager</b> in the menu and enter this setup code. You will then create your <b>own</b> PIN, and only you and the managers you hire should know it. That PIN unlocks adding and editing recipes, schedules, prep lists, inventory and your team.</p>` : ''}
     <p style="margin:14px 0 4px;color:#444">${esc(planLine)}</p>
     <p style="margin:16px 0"><a href="${loginUrl}" style="background:#1D9E75;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Sign in</a></p>
     <p style="color:#555;font-size:14px">Use the temporary password the first time. If you forget it, tap <b>Forgot password</b> on the login page and we will email you a reset link.</p>

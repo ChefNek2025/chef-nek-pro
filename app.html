@@ -1010,6 +1010,7 @@ window.obStep2Create = async function() {
   try {
     // Create the account first (so the founding-count read is made while signed in)
     const cred = await createUserWithEmailAndPassword(auth, email, pwd);
+    try { sessionStorage.setItem('cnp-need-pin', cred.user.uid); } catch (e) {}
     const snap = await getDocs(query(collection(db,'users'), where('plan','==','founding')));
     const plan = snap.docs.length < 3 ? 'founding' : 'trial';
     await setDoc(doc(db,'users',cred.user.uid), {
@@ -1109,6 +1110,7 @@ window.handleRegister = async function() {
   if (btn) { btn.disabled=true; btn.textContent='Creating...'; }
   try {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
+    try { sessionStorage.setItem('cnp-need-pin', cred.user.uid); } catch (e) {}
     await setDoc(doc(db,'users',cred.user.uid), {
       restaurantName: restaurant, email, isAdmin:false,
       status:'new', createdAt:serverTimestamp()
@@ -1311,6 +1313,18 @@ function renderApp(userData) {
   `;
   renderPage(userData);
   renderMgrBox();
+  // Brand-new self-signup owner: create their manager PIN right away
+  try {
+    if (!isAdmin && sessionStorage.getItem('cnp-need-pin') === userData.uid) {
+      sessionStorage.removeItem('cnp-need-pin');
+      setTimeout(async () => {
+        if (await cnpCreateOwnPin(userData.uid, 'Welcome! Create your manager PIN. It unlocks adding and editing recipes, schedules, prep lists and your team. Only you and the managers you hire should know it.')) {
+          try { sessionStorage.setItem('cnp-mgr-' + userData.uid, String(Date.now())); } catch (e) {}
+          showToast('✅ Manager PIN created. Manager mode on.'); cnpManagerChanged();
+        } else showToast('You can create it later: tap "I\'m the owner / manager" and ask Chef Nek for a setup code.');
+      }, 1200);
+    }
+  } catch (e) {}
   // Load saved theme
   loadSavedTheme();
   // Start notification listener for admin
@@ -6327,14 +6341,15 @@ window.submitAddClient = async function() {
     // Create Firebase Auth account
     const uid = await createLoginQuietly(email, password);   // keeps you signed in as admin
 
-    // Owner / manager PIN = last 4 digits of the owner's phone (they can change it later)
-    const managerPin = empLast4(phone);
+    // One-time setup code. The owner enters it once, then creates their OWN manager PIN.
+    const managerPin = cnpRandomCode();
     // Save to Firestore
     await setDoc(doc(db, 'users', uid), {
       email,
       restaurantName: restaurant,
       phone,
-      ...(managerPin ? { managerPinHash: await schedHashPin(uid, managerPin) } : {}),
+      managerPinHash: await schedHashPin(uid, managerPin),
+      managerPinTemp: true,
       plan,
       isAdmin: false,
       createdAt: serverTimestamp(),
@@ -6364,7 +6379,7 @@ window.submitAddClient = async function() {
       } catch (e) { mailNote = ' ⚠️ Email NOT sent. Share the login yourself.'; }
     }
     document.getElementById('add-client-modal')?.remove();
-    showToast(`✅ ${restaurant} account created! Login: ${email} / ${password}. Manager PIN: ${managerPin}.` + mailNote, mailNote.includes('NOT') ? 'error' : 'success', 12000);
+    showToast(`✅ ${restaurant} account created! Login: ${email} / ${password}. Manager setup code: ${managerPin}.` + mailNote, mailNote.includes('NOT') ? 'error' : 'success', 12000);
     loadClients();
 
   } catch(e) {
@@ -12541,6 +12556,8 @@ window.editClientFull = function(client) {
     + '<div style="margin-bottom:12px;"><label style="' + lbl + '">Cuisine</label><input id="ecf-cuisine" style="' + inp + '" value="' + esc(client.cuisine) + '"></div>'
     + '<div style="margin-bottom:12px;"><label style="' + lbl + '">Login email</label><input style="' + inp + 'background:#F5F5F0;color:#888;" value="' + esc(client.email) + '" readonly>'
     + '<div style="font-size:0.7rem;color:var(--ink-muted);margin-top:4px;">The login email cannot be changed here. For a wrong email, create a new account.</div></div>'
+    + '<div style="margin-bottom:12px;"><label style="' + lbl + '">Owner manager PIN</label><button id="ecf-setup" type="button" style="width:100%;height:44px;border-radius:10px;border:1.5px dashed var(--border);background:transparent;color:var(--ink);font-family:var(--font-body);font-size:0.82rem;font-weight:700;cursor:pointer;">🔑 Issue a new manager setup code</button>'
+    + '<div style="font-size:0.7rem;color:var(--ink-muted);margin-top:4px;">The owner uses the code once, then creates their own PIN. Use this if they have no PIN yet or forgot it.</div></div>'
     + '<div style="margin-bottom:12px;"><label style="' + lbl + '">Plan</label><select id="ecf-plan" style="' + inp + '">'
     + planOpt('trial', 'Free Trial (30 days)') + planOpt('trial3', '🎁 Free Trial (3 Months)') + planOpt('founding', '🏆 Founding Member (Free Forever)') + planOpt('pro', 'Paid, $49/month')
     + '</select></div>'
@@ -12551,6 +12568,7 @@ window.editClientFull = function(client) {
   const close = () => ov.remove();
   ov.querySelector('#ecf-x').onclick = close;
   ov.querySelector('#ecf-cancel').onclick = close;
+  ov.querySelector('#ecf-setup').onclick = () => schedIssueSetupCode(client.id, client.restaurantName || client.email);
   ov.addEventListener('click', e => { if (e.target === ov) close(); });
   ov.querySelector('#ecf-save').onclick = async function() {
     const name = ov.querySelector('#ecf-name').value.trim();
@@ -15035,26 +15053,62 @@ function schedAskPin(title, sub) {
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value.trim()); });
   });
 }
+function cnpRandomCode() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(100000 + (a[0] % 900000)); }
+// The owner creates their own PIN (typed twice). Returns true when saved.
+async function cnpCreateOwnPin(rid, intro) {
+  const p1 = await schedAskPin('Create your own manager PIN', intro || '4 to 6 digits. Only you and the managers you hire should know it.');
+  if (p1 === null) return false;
+  if (!/^\d{4,6}$/.test(p1)) { showToast('PIN must be 4 to 6 digits', 'error'); return false; }
+  const p2 = await schedAskPin('Confirm your PIN', 'Type the same PIN again.');
+  if (p2 === null) return false;
+  if (p1 !== p2) { showToast('The two PINs did not match. Try again.', 'error'); return false; }
+  try { await setDoc(doc(db, 'users', rid), { managerPinHash: await schedHashPin(rid, p1), managerPinTemp: false }, { merge: true }); return true; }
+  catch (e) { showToast('Could not save the PIN: ' + e.message, 'error'); return false; }
+}
+// Owner / manager changes the PIN (only while manager mode is on)
 window.schedSetManagerPin = async function(rid) {
-  const pin = await schedAskPin('Set manager PIN', 'Owners and managers use it to add and edit recipes, schedules, prep lists and more, and to approve shift swaps. 4 to 6 digits.');
-  if (pin === null) return;
-  if (!/^\d{4,6}$/.test(pin)) { showToast('PIN must be 4 to 6 digits', 'error'); return; }
-  try { await setDoc(doc(db, 'users', rid), { managerPinHash: await schedHashPin(rid, pin) }, { merge: true }); showToast('✅ Manager PIN saved. Share it only with your managers.'); } catch (e) { showToast('Could not save the PIN: ' + e.message, 'error'); }
+  if (!isAdmin && !schedMgrUnlocked(rid)) { showToast('Turn on manager mode first', 'error'); return; }
+  if (await cnpCreateOwnPin(rid, 'Pick a new 4 to 6 digit PIN. Share it only with managers you trust.')) showToast('✅ Manager PIN changed.');
+};
+// Admin only: one-time setup code the owner uses to create their own PIN
+window.schedIssueSetupCode = async function(rid, label) {
+  if (!isAdmin) return;
+  try {
+    const s = await getDoc(doc(db, 'users', rid));
+    if (s.exists() && s.data().managerPinHash && s.data().managerPinTemp !== true) {
+      if (!confirm('This restaurant already has a manager PIN. A new setup code REPLACES it, and the owner must create a new PIN. Continue?')) return;
+    }
+    const code = cnpRandomCode();
+    await setDoc(doc(db, 'users', rid), { managerPinHash: await schedHashPin(rid, code), managerPinTemp: true }, { merge: true });
+    document.getElementById('setup-code-dlg')?.remove();
+    const ov = document.createElement('div');
+    ov.id = 'setup-code-dlg';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;';
+    ov.innerHTML = '<div style="background:#fff;border-radius:18px;width:100%;max-width:380px;padding:26px;text-align:center;">'
+      + '<div style="font-weight:800;font-size:1rem;color:var(--ink);">🔑 Manager setup code</div>'
+      + '<div id="scd-for" style="font-size:0.8rem;color:var(--ink-muted);margin:6px 0 14px;"></div>'
+      + '<div style="font-family:monospace;font-size:2.2rem;font-weight:800;letter-spacing:0.18em;color:#0F6E56;margin-bottom:14px;">' + code + '</div>'
+      + '<div style="font-size:0.8rem;color:var(--ink);line-height:1.5;margin-bottom:16px;">Give this code to the owner. The first time they tap <b>I\'m the owner / manager</b>, they enter it and then create their <b>own</b> PIN. Write it down now. It is not shown again.</div>'
+      + '<button id="scd-ok" style="width:100%;height:44px;border-radius:12px;border:none;background:var(--green);color:#fff;font-weight:700;cursor:pointer;">Done</button></div>';
+    ov.querySelector('#scd-for').textContent = label || 'This restaurant';
+    document.body.appendChild(ov);
+    ov.querySelector('#scd-ok').onclick = () => ov.remove();
+  } catch (e) { showToast('Could not create the code: ' + e.message, 'error'); }
 };
 window.schedUnlockManager = async function(rid) {
-  let h = '', phone = '';
-  try { const s = await getDoc(doc(db, 'users', rid)); if (s.exists()) { h = s.data().managerPinHash || ''; phone = s.data().phone || ''; } } catch (e) {}
-  const l4 = empLast4(phone);
-  if (!h && !l4) { showToast('No manager PIN is set yet. Ask Chef Nek to set one.'); return; }
+  let h = '', temp = false;
+  try { const s = await getDoc(doc(db, 'users', rid)); if (s.exists()) { h = s.data().managerPinHash || ''; temp = s.data().managerPinTemp === true; } } catch (e) {}
+  if (!h) { showToast('No manager PIN yet. Ask Chef Nek for your setup code.'); return; }
   const key = 'cnp-mgrlock-' + rid; let st = { n: 0, until: 0 };
   try { st = JSON.parse(localStorage.getItem(key) || '') || st; } catch (e) {}
   if (st.until && Date.now() < st.until) { showToast('Too many wrong PINs. Try again in ' + Math.ceil((st.until - Date.now()) / 60000) + ' min.', 'error'); return; }
-  const pin = await schedAskPin('Owner / manager PIN', 'Enter your manager PIN. If you have not changed it, it is the last 4 digits of the owner\'s phone number.');
+  const pin = await schedAskPin(temp ? 'Enter your setup code' : 'Owner / manager PIN', temp ? 'The code Chef Nek gave you. You will create your own PIN next.' : 'Enter your manager PIN. Forgot it? Ask Chef Nek to reset it.');
   if (pin === null) return;
-  const ok = h ? (await schedHashPin(rid, pin)) === h : pin === l4;
-  if (ok) {
-    try { sessionStorage.setItem('cnp-mgr-' + rid, String(Date.now())); localStorage.removeItem(key); } catch (e) {}
-    showToast('✅ Manager mode on');
+  if ((await schedHashPin(rid, pin)) === h) {
+    try { localStorage.removeItem(key); } catch (e) {}
+    if (temp && !(await cnpCreateOwnPin(rid, 'The setup code works once. Create your own 4 to 6 digit PIN now.'))) { showToast('You need to create your own PIN to turn on manager mode.', 'error'); return; }
+    try { sessionStorage.setItem('cnp-mgr-' + rid, String(Date.now())); } catch (e) {}
+    showToast(temp ? '✅ PIN created. Manager mode on.' : '✅ Manager mode on');
     cnpManagerChanged();
   } else {
     st.n = (st.n || 0) + 1;
@@ -15113,8 +15167,8 @@ async function schedRenderSwapPanel(rid) {
     row.appendChild(b); host.appendChild(row);
   } else {
     const row = schedSwapEl('div', 'margin:2px 0 10px;');
-    const b = schedSwapEl('button', 'height:30px;padding:0 12px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--ink-muted);font-size:0.74rem;font-weight:700;cursor:pointer;', '🔐 Set manager PIN for this restaurant');
-    b.onclick = () => schedSetManagerPin(rid);
+    const b = schedSwapEl('button', 'height:30px;padding:0 12px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--ink-muted);font-size:0.74rem;font-weight:700;cursor:pointer;', '🔑 Issue manager setup code for this restaurant');
+    b.onclick = () => schedIssueSetupCode(rid, document.querySelector('#global-client-select option:checked')?.textContent || '');
     row.appendChild(b); host.appendChild(row);
   }
 }
