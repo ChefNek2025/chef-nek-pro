@@ -14690,39 +14690,96 @@ window.schedOpenSwapModal = async function(rid, preShift) {
   };
 };
 
+// ---- manager PIN: lets a restaurant manager approve without an admin login ----
+async function schedHashPin(rid, pin) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cnp-mgr|' + rid + '|' + pin));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function schedGetPinHash(rid) { const s = await getDoc(doc(db, 'users', rid)); return s.exists() ? (s.data().managerPinHash || '') : ''; }
+function schedMgrUnlocked(rid) { try { return sessionStorage.getItem('cnp-mgr-' + rid) === '1'; } catch (e) { return false; } }
+function schedAskPin(title, sub) {
+  return new Promise(resolve => {
+    const ov = schedSwapEl('div', 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;');
+    const bx = schedSwapEl('div', 'background:#fff;border-radius:18px;width:100%;max-width:340px;padding:22px;');
+    bx.innerHTML = '<div style="font-weight:800;font-size:1rem;color:var(--ink);">' + title + '</div><div style="font-size:0.78rem;color:var(--ink-muted);margin:6px 0 14px;">' + sub + '</div>'
+      + '<input id="pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="4 to 6 digits" style="width:100%;height:46px;border-radius:10px;border:1.5px solid var(--border);padding:0 14px;font-size:1.1rem;letter-spacing:0.3em;text-align:center;box-sizing:border-box;outline:none;">'
+      + '<div style="display:flex;gap:8px;margin-top:14px;"><button id="pin-no" style="flex:1;height:42px;border-radius:10px;border:none;background:#F1F3F2;font-weight:700;cursor:pointer;">Cancel</button><button id="pin-ok" style="flex:1;height:42px;border-radius:10px;border:none;background:#1D9E75;color:#fff;font-weight:700;cursor:pointer;">OK</button></div>';
+    ov.appendChild(bx); document.body.appendChild(ov);
+    const inp = bx.querySelector('#pin-in'); inp.focus();
+    const done = v => { ov.remove(); resolve(v); };
+    bx.querySelector('#pin-no').onclick = () => done(null);
+    bx.querySelector('#pin-ok').onclick = () => done(inp.value.trim());
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value.trim()); });
+  });
+}
+window.schedSetManagerPin = async function(rid) {
+  const pin = await schedAskPin('Set manager PIN', 'Managers at this restaurant use it to approve shift swaps. 4 to 6 digits.');
+  if (pin === null) return;
+  if (!/^\d{4,6}$/.test(pin)) { showToast('PIN must be 4 to 6 digits', 'error'); return; }
+  try { await setDoc(doc(db, 'users', rid), { managerPinHash: await schedHashPin(rid, pin) }, { merge: true }); showToast('✅ Manager PIN saved. Share it only with your managers.'); } catch (e) { showToast('Could not save the PIN', 'error'); }
+};
+window.schedUnlockManager = async function(rid) {
+  let h = ''; try { h = await schedGetPinHash(rid); } catch (e) {}
+  if (!h) { showToast('No manager PIN is set yet. Ask Chef Nek to set one.'); return; }
+  const pin = await schedAskPin('Manager PIN', 'Enter the PIN to approve shift swaps.');
+  if (pin === null) return;
+  if ((await schedHashPin(rid, pin)) === h) { try { sessionStorage.setItem('cnp-mgr-' + rid, '1'); } catch (e) {} showToast('✅ Manager mode on'); schedRenderSwapPanel(rid); }
+  else showToast('Wrong PIN', 'error');
+};
+window.schedLockManager = function(rid) { try { sessionStorage.removeItem('cnp-mgr-' + rid); } catch (e) {} schedRenderSwapPanel(rid); };
+
 async function schedRenderSwapPanel(rid) {
   const host = document.getElementById('sched-swap-panel'); if (!host) return;
   let swaps = [];
   try { const snap = await getDocs(query(collection(db, 'shiftSwaps'), where('restaurantId', '==', rid))); swaps = snap.docs.map(d => ({ id: d.id, ...d.data() })); } catch (e) { host.innerHTML = ''; return; }
   const myId = schedMyStaffId();
+  const canApprove = isAdmin || schedMgrUnlocked(rid);
   const desc = s => '<b>' + schedEsc(s.fromName) + '</b> → <b>' + schedEsc(s.toName || 'anyone') + '</b> · ' + schedShiftDayLabel(s.weekStart, s.dayIndex) + ' · ' + schedFmt12h(s.startTime) + '–' + schedFmt12h(s.endTime) + (s.position ? ' · ' + schedEsc(s.position) : '');
   const cardCss = 'background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;';
   const mk = (s, extra, btns) => { const c = schedSwapEl('div', cardCss + (extra || '')); c.appendChild(schedSwapEl('div', 'font-size:0.82rem;flex:1;min-width:200px;', desc(s) + (s.note ? '<div style="font-size:0.72rem;color:var(--ink-muted);margin-top:2px;">“' + schedEsc(s.note) + '”</div>' : ''))); const r = schedSwapEl('div', 'display:flex;gap:6px;flex-wrap:wrap;'); btns.forEach(b => r.appendChild(b)); c.appendChild(r); return c; };
   const btn = (label, css, fn) => { const b = schedSwapEl('button', SWAP_BTN + css, label); b.onclick = async function() { this.disabled = true; try { await fn(); } catch (e) { showToast(e.message || 'Something went wrong', 'error'); } schedRenderSwapPanel(rid); if (window._schedWeekStart) schedRenderGrid(rid); }; return b; };
-  const sections = [];
   const by = st => swaps.filter(s => s.status === st);
-  if (isAdmin) {
+  const sections = [];
+  if (canApprove) {
     const need = by('pending_manager'), wait = by('pending_coworker');
-    if (need.length) sections.push(['🔔 Swaps waiting for your approval (' + need.length + ')', need.map(s => mk(s, 'border-color:#F2A623;background:#FFFBF0;', [
+    if (need.length) sections.push(['🔔 Swaps waiting for approval (' + need.length + ')', need.map(s => mk(s, 'border-color:#F2A623;background:#FFFBF0;', [
       btn('✅ Approve', 'background:#1D9E75;color:#fff;', async () => { await schedSwapApprove(rid, s); showToast('✅ Swap approved. Schedule updated.'); }),
       btn('Decline', 'background:#FFF0F0;color:#E53935;', async () => { await schedSwapSetStatus(s, 'rejected'); showToast('Swap declined'); })]))]);
     if (wait.length) sections.push(['⏳ Waiting for a coworker to accept (' + wait.length + ')', wait.map(s => mk(s, 'opacity:.85;', [btn('Cancel', 'background:#F1F3F2;color:#5F6B66;', async () => { await schedSwapSetStatus(s, 'cancelled'); })]))]);
-  } else if (myId) {
+  }
+  if (!isAdmin && myId) {
     const forMe = swaps.filter(s => s.status === 'pending_coworker' && s.fromEmpId !== myId && (s.toEmpId === myId || !s.toEmpId));
     const mine = swaps.filter(s => s.fromEmpId === myId && ['pending_coworker', 'pending_manager'].includes(s.status));
     const done = swaps.filter(s => (s.fromEmpId === myId || s.toEmpId === myId) && ['approved', 'rejected', 'declined'].includes(s.status)).slice(0, 3);
-    if (forMe.length) {
-      const meName = (window._schedStaff || []).find(x => x.id === myId)?.name || '';
-      sections.push(['🔄 A coworker asked you to take a shift (' + forMe.length + ')', forMe.map(s => mk(s, 'border-color:#1D9E75;background:#F0FAF5;', [
-        btn('✅ I\'ll take it', 'background:#1D9E75;color:#fff;', async () => { let nm = meName; if (!nm) { const st = await schedLoadStaff(rid); nm = (st.find(x => x.id === myId) || {}).name || 'Coworker'; } await schedSwapAccept(rid, s, { id: myId, name: nm }); showToast('✅ Accepted. Waiting for your manager to approve.'); })]
-        .concat(s.toEmpId === myId ? [btn('No thanks', 'background:#F1F3F2;color:#5F6B66;', async () => { await schedSwapSetStatus(s, 'declined'); })] : [])))]);
-    }
+    if (forMe.length) sections.push(['🔄 A coworker asked you to take a shift (' + forMe.length + ')', forMe.map(s => mk(s, 'border-color:#1D9E75;background:#F0FAF5;', [
+      btn('✅ I\'ll take it', 'background:#1D9E75;color:#fff;', async () => { const st = await schedLoadStaff(rid); const nm = (st.find(x => x.id === myId) || {}).name || 'Coworker'; await schedSwapAccept(rid, s, { id: myId, name: nm }); showToast('✅ Accepted. Waiting for a manager to approve.'); })]
+      .concat(s.toEmpId === myId ? [btn('No thanks', 'background:#F1F3F2;color:#5F6B66;', async () => { await schedSwapSetStatus(s, 'declined'); })] : [])))]);
     if (mine.length) sections.push(['📤 Your swap requests', mine.map(s => mk(s, '', [schedSwapEl('span', 'font-size:0.75rem;font-weight:700;color:' + (s.status === 'pending_manager' ? '#8A5A00' : '#5F6B66') + ';align-self:center;', s.status === 'pending_manager' ? '⏳ Waiting for manager approval' : '⏳ Waiting for ' + schedEsc(s.toName || 'a coworker')), btn('Cancel', 'background:#F1F3F2;color:#5F6B66;', async () => { await schedSwapSetStatus(s, 'cancelled'); })]))]);
     if (done.length) sections.push(['Recent', done.map(s => mk(s, 'opacity:.8;', [schedSwapEl('span', 'font-size:0.75rem;font-weight:700;color:' + (s.status === 'approved' ? '#0A5C3F' : '#B71C1C') + ';', s.status === 'approved' ? '✅ Approved' : '❌ Not approved')]))]);
   }
   host.innerHTML = '';
+  // not identified yet: let this device pick who they are so requests addressed to them show up
+  if (!isAdmin && !myId && swaps.some(s => s.status === 'pending_coworker')) {
+    const box = schedSwapEl('div', 'background:#F0FAF5;border:1px solid #1D9E75;border-radius:12px;padding:12px 14px;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;', '<div style="font-size:0.82rem;font-weight:700;flex:1;min-width:180px;">🔄 There are shift swap requests. Who are you?</div>');
+    const sel = schedSwapEl('select', 'height:36px;border-radius:9px;border:1.5px solid var(--border);padding:0 8px;font-size:0.82rem;background:#fff;');
+    sel.innerHTML = '<option value="">Choose your name…</option>';
+    try { (await schedLoadStaff(rid)).forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; sel.appendChild(o); }); } catch (e) {}
+    sel.onchange = () => { if (sel.value) { try { localStorage.setItem('cnp-staff-doc-id', sel.value); } catch (e) {} schedRenderSwapPanel(rid); } };
+    box.appendChild(sel); host.appendChild(box);
+  }
   sections.forEach(sec => { host.appendChild(schedSwapEl('div', 'font-size:0.8rem;font-weight:800;color:var(--ink);margin:4px 0 8px;', sec[0])); sec[1].forEach(c => host.appendChild(c)); });
-  if (sections.length) host.appendChild(schedSwapEl('div', 'height:8px;'));
+  // manager unlock / lock for restaurant managers who have no admin login
+  if (!isAdmin) {
+    const row = schedSwapEl('div', 'margin:2px 0 10px;');
+    const b = schedSwapEl('button', 'height:30px;padding:0 12px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--ink-muted);font-size:0.74rem;font-weight:700;cursor:pointer;', canApprove ? '🔓 Manager mode on · tap to lock' : '🔐 I\'m the manager');
+    b.onclick = () => canApprove ? schedLockManager(rid) : schedUnlockManager(rid);
+    row.appendChild(b); host.appendChild(row);
+  } else {
+    const row = schedSwapEl('div', 'margin:2px 0 10px;');
+    const b = schedSwapEl('button', 'height:30px;padding:0 12px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--ink-muted);font-size:0.74rem;font-weight:700;cursor:pointer;', '🔐 Set manager PIN for this restaurant');
+    b.onclick = () => schedSetManagerPin(rid);
+    row.appendChild(b); host.appendChild(row);
+  }
 }
 
 function schedOpenShiftModal(rid, existingShift, preEmployeeId, preDayIndex) {
