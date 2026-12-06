@@ -6547,6 +6547,14 @@ async function loadClients() {
       suspendBtn.onclick = () => clientSuspend(client.id, client.status, listEl);
       actions.appendChild(suspendBtn);
 
+      const delBtn = document.createElement('button');
+      delBtn.style.cssText = 'height:36px;width:36px;border-radius:9px;border:1.5px solid #F5C6C6;background:#FFF5F5;font-size:0.85rem;cursor:pointer;';
+      delBtn.title = 'Delete restaurant';
+      delBtn.textContent = '🗑️';
+      delBtn.onclick = () => deleteClientFull(client);
+      actions.appendChild(delBtn);
+
+
       card.appendChild(actions);
       listEl.appendChild(card);
     });
@@ -12422,6 +12430,60 @@ window.printStationGuide = function() {
   }
 }
 
+
+// ── Delete a restaurant (admin only): removes its data + its client record ──
+const CLIENT_DATA_COLLECTIONS = ['staffMembers','staffNames','staffReviews','scheduleShifts','shiftSwaps','dayOffRequests','timeEntries',
+  'recipes','foodCostRecipes','recipeViews','stationDishes','procedures','suppliers','supplierItems','purchaseOrders',
+  'invItems','invCategories','inventory','clItems','clChecks','clSignoffs','prepCategories','prepItems','prepChecks','prepTasks','prepApprovals',
+  'teamTasks','teamMessages','tempEquipment','tempReadings','tempFoodChecks','tempCorrections','notifications','promotions','cloverData'];
+
+window.deleteClientFull = function(client) {
+  if (!isAdmin) return;
+  if (client.isAdmin || client.email === ADMIN_EMAIL || client.id === auth.currentUser?.uid) { showToast('You cannot delete the admin account', 'error'); return; }
+  document.getElementById('delete-client-dlg')?.remove();
+  const label = client.restaurantName || client.email || 'this restaurant';
+  const ov = document.createElement('div');
+  ov.id = 'delete-client-dlg';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px);';
+  ov.innerHTML = '<div style="background:#fff;border-radius:18px;width:100%;max-width:420px;padding:26px;">'
+    + '<div style="font-family:var(--font-display);font-size:1.1rem;font-weight:700;color:#C62828;margin-bottom:8px;">🗑️ Delete restaurant?</div>'
+    + '<div id="dcd-body" style="font-size:0.84rem;color:var(--ink);line-height:1.55;margin-bottom:14px;"></div>'
+    + '<input id="dcd-input" autocomplete="off" style="width:100%;height:44px;border-radius:10px;border:1.5px solid var(--border);padding:0 14px;font-family:var(--font-body);font-size:0.9rem;box-sizing:border-box;outline:none;margin-bottom:14px;">'
+    + '<div style="display:flex;gap:8px;"><button id="dcd-go" disabled style="flex:1;height:46px;border-radius:12px;border:none;background:#E53935;color:#fff;font-family:var(--font-body);font-weight:700;cursor:pointer;opacity:0.45;">Delete forever</button>'
+    + '<button id="dcd-no" style="height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--ink-muted);cursor:pointer;font-family:var(--font-body);">Cancel</button></div></div>';
+  ov.querySelector('#dcd-body').innerHTML = 'This permanently deletes <b></b> and all of its data: employees, schedules, recipes, checklists, temp logs, inventory, tasks and messages. <b>This cannot be undone.</b><br><br>Type <b class="dcd-word"></b> to confirm:';
+  const bs = ov.querySelectorAll('#dcd-body b'); bs[0].textContent = label; ov.querySelector('.dcd-word').textContent = label;
+  document.body.appendChild(ov);
+  const inp = ov.querySelector('#dcd-input'), go = ov.querySelector('#dcd-go');
+  inp.placeholder = label;
+  inp.oninput = () => { const ok = inp.value.trim().toLowerCase() === label.trim().toLowerCase(); go.disabled = !ok; go.style.opacity = ok ? '1' : '0.45'; };
+  ov.querySelector('#dcd-no').onclick = () => ov.remove();
+  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+  go.onclick = async () => {
+    go.disabled = true; inp.disabled = true;
+    let removed = 0;
+    try {
+      for (const name of CLIENT_DATA_COLLECTIONS) {
+        go.textContent = 'Deleting ' + name + '...';
+        const snap = await getDocs(query(collection(db, name), where('restaurantId', '==', client.id)));
+        for (let i = 0; i < snap.docs.length; i += 400) {
+          const batch = writeBatch(db);
+          snap.docs.slice(i, i + 400).forEach(d => batch.delete(d.ref));
+          await batch.commit();
+        }
+        removed += snap.docs.length;
+      }
+      await deleteDoc(doc(db, 'users', client.id));
+      ov.remove();
+      showToast('🗑️ ' + label + ' deleted (' + removed + ' records). Remove the login in Firebase → Authentication to free the email.', 'success', 10000);
+      loadClients();
+    } catch (e) {
+      go.textContent = 'Delete forever'; go.disabled = false; inp.disabled = false;
+      showToast('Delete stopped: ' + e.message + '. You can run it again.', 'error', 8000);
+    }
+  };
+  setTimeout(() => inp.focus(), 50);
+};
 
 window.editClientFull = function(client) {
   document.getElementById('edit-client-full')?.remove();
