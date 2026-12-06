@@ -2746,24 +2746,53 @@ window.prepFillAssignee = async function() {
   const names = await staffNamesFor(rid);
   sel.innerHTML = staffOptionsHtml(names, '', names.length ? 'Assign to employee...' : 'No employees yet (add them on the Staff page)');
 };
-// Small dropdown dialog; calls onPick(name or '') on Save
-function staffPickDialog(title, names, current, onPick) {
+// Small dropdown dialog; calls onPick(name or '') on Save.
+// opts: { placeholder, other (adds "Someone else (type name)"), onCancel }
+function staffPickDialog(title, names, current, onPick, opts) {
+  opts = opts || {};
   document.getElementById('staff-pick-dlg')?.remove();
   const ov = document.createElement('div');
   ov.id = 'staff-pick-dlg';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px);';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px);';
+  const ph = opts.placeholder || (names.length ? '(Not assigned)' : '(No employees yet. Add them on the Staff page)');
   ov.innerHTML = '<div style="background:#fff;border-radius:18px;width:100%;max-width:360px;padding:24px;">'
     + '<div id="spd-title" style="font-family:var(--font-display);font-size:1.05rem;font-weight:700;color:var(--ink);margin-bottom:14px;"></div>'
     + '<select id="spd-sel" style="width:100%;height:46px;border-radius:10px;border:1.5px solid var(--border);padding:0 12px;font-family:var(--font-body);font-size:0.9rem;background:#fff;margin-bottom:16px;">'
-    + staffOptionsHtml(names, current, names.length ? '(Not assigned)' : '(No employees yet. Add them on the Staff page)') + '</select>'
+    + staffOptionsHtml(names, current, ph) + (opts.other ? '<option value="__other__">Someone else (type name)</option>' : '') + '</select>'
     + '<div style="display:flex;gap:8px;"><button id="spd-ok" style="flex:1;height:44px;border-radius:10px;border:none;background:var(--green);color:#fff;font-family:var(--font-body);font-weight:700;cursor:pointer;">Save</button>'
     + '<button id="spd-no" style="height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--ink-muted);cursor:pointer;font-family:var(--font-body);">Cancel</button></div></div>';
   ov.querySelector('#spd-title').textContent = title;
   document.body.appendChild(ov);
-  ov.querySelector('#spd-no').onclick = () => ov.remove();
-  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
-  ov.querySelector('#spd-ok').onclick = () => { const v = ov.querySelector('#spd-sel').value; ov.remove(); onPick(v); };
+  const cancel = () => { ov.remove(); if (opts.onCancel) opts.onCancel(); };
+  ov.querySelector('#spd-no').onclick = cancel;
+  ov.addEventListener('click', e => { if (e.target === ov) cancel(); });
+  ov.querySelector('#spd-ok').onclick = () => {
+    let v = ov.querySelector('#spd-sel').value;
+    if (v === '__other__') { v = (prompt('Type the name:') || '').trim(); }
+    ov.remove(); onPick(v);
+  };
 }
+// Ask "who is this?" with a dropdown of the restaurant's employees. Resolves to a name or null.
+function askEmployeeName(title, current) {
+  return new Promise(async resolve => {
+    const names = await staffNamesFor(currentRestaurantId());
+    if (!names.length) { const v = (prompt(title) || '').trim(); resolve(v || null); return; }
+    staffPickDialog(title, names, current || '', v => resolve(v || null), { placeholder: 'Choose your name...', other: true, onCancel: () => resolve(null) });
+  });
+}
+// Turns a plain name <input> into an employee dropdown (keeps id, value reads the same). No-op if no employees.
+window.nameInputToDropdown = async function(inputId, onChange) {
+  const inp = document.getElementById(inputId);
+  if (!inp || inp.tagName === 'SELECT') return;
+  const names = await staffNamesFor(currentRestaurantId());
+  if (!names.length) return;
+  const sel = document.createElement('select');
+  sel.id = inputId;
+  sel.style.cssText = inp.style.cssText;
+  sel.innerHTML = staffOptionsHtml(names, inp.value.trim(), 'Choose your name...');
+  if (onChange) sel.onchange = () => onChange(sel.value);
+  inp.replaceWith(sel);
+};
 
 window.addPrepCategory = async function() {
   const name = document.getElementById('new-cat-name').value.trim();
@@ -3159,15 +3188,18 @@ async function loadStaffNames(restaurantId) {
   if (!grid) return;
   grid.innerHTML = '<div style="font-size:0.8rem;color:var(--ink-muted);grid-column:span 2;padding:8px 0;">Loading...</div>';
   try {
-    const staffSnap = await getDocs(query(collection(db,'staffNames'), where('restaurantId','==',restaurantId)));
-    const names = [...new Set(staffSnap.docs.map(d => d.data().name).filter(Boolean))];
+    let names = await staffNamesFor(restaurantId);          // employees added on the Staff page
+    if (!names.length) {                                    // older typed-in names, only if no employees yet
+      const staffSnap = await getDocs(query(collection(db,'staffNames'), where('restaurantId','==',restaurantId)));
+      names = [...new Set(staffSnap.docs.map(d => d.data().name).filter(Boolean))];
+    }
     if (names.length === 0) {
       grid.innerHTML = '<div style="font-size:0.8rem;color:var(--ink-muted);grid-column:span 2;padding:4px 0;">Type a name below to get started</div>';
     } else {
       grid.innerHTML = names.map(n => `
-        <button class="staff-btn" onclick="selectStaffName('${n.replace(/'/g,"&#39;")}')">
+        <button class="staff-btn" data-n="${String(n).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" onclick="selectStaffName(this.dataset.n)">
           <div style="font-size:1.1rem;">👤</div>
-          <div>${n}</div>
+          <div>${String(n).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>
         </button>`).join('');
     }
   } catch(e) {
@@ -8163,6 +8195,7 @@ async function clLoadTab(type, userData) {
       + '</div>'
       + '<div style="font-size:0.7rem;color:var(--ink-muted);margin-top:6px;">Your name will be recorded with every item you check off.</div>';
     panel.appendChild(nameBar);
+    setTimeout(() => nameInputToDropdown('cl-name-input', setCLCheckerName), 0);
 
     // Add item button (admin only)
     if (isAdmin) {
@@ -8675,6 +8708,7 @@ async function clSignOff(type, rid, today) {
   box.appendChild(btnRow);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
+  nameInputToDropdown('cl-signoff-name');
 
   setTimeout(() => {
     const nameEl = document.getElementById('cl-signoff-name');
@@ -11171,8 +11205,8 @@ window.changeTempDate = function(delta) {
   loadTempLogData();
 }
 
-window.changeTempCheckerName = function() {
-  const newName = prompt('Enter your name for temperature log:');
+window.changeTempCheckerName = async function() {
+  const newName = await askEmployeeName('Who is checking temperatures?', sessionStorage.getItem('cnp-temp-checker-name') || '');
   if (!newName || !newName.trim()) return;
   sessionStorage.setItem('cnp-temp-checker-name', newName.trim());
   const display = document.getElementById('tl-checker-name-display');
@@ -11350,10 +11384,11 @@ window.saveTempReading = async function(equipId, equipName, type, min, max) {
   // Ask name once per session — remember in sessionStorage
   let name = sessionStorage.getItem('cnp-temp-checker-name') || '';
   if (!name) {
-    name = prompt('👤 Your name (asked once per session):');
-    if (!name || !name.trim()) { showToast('Please enter your name','error'); return; }
+    name = await askEmployeeName('Who is checking temperatures? (asked once per session)', '');
+    if (!name || !name.trim()) { showToast('Please choose your name','error'); return; }
     sessionStorage.setItem('cnp-temp-checker-name', name.trim());
     showToast('✅ Name saved — you won\'t be asked again this session!');
+    const _d = document.getElementById('tl-checker-name-display'); if (_d) _d.textContent = name.trim();
   }
   name = name.trim();
 
@@ -11446,8 +11481,9 @@ window.saveFoodCheck = async function(rowId) {
   const type = typeEl?.value;
   if (!foodName) { showToast('Enter food item name','error'); return; }
   if (isNaN(temp)) { showToast('Enter temperature','error'); return; }
-  const by = prompt('Your name:');
-  if (!by) return;
+  const by = sessionStorage.getItem('cnp-temp-checker-name') || await askEmployeeName('Who checked this food temperature?', '');
+  if (!by) { showToast('Please choose your name','error'); return; }
+  try { sessionStorage.setItem('cnp-temp-checker-name', by); } catch (e) {}
   const safe = type==='cooked'?temp>=165:type==='hot-hold'?temp>=140:temp<=40;
   const rid = currentRestaurantId();
   const time = new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
