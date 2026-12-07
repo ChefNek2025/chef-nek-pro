@@ -14878,7 +14878,7 @@ async function schedRenderGrid(rid) {
 // ============================================
 // SHIFT SWAPS — employee asks coworker, coworker accepts, manager/chef approves
 // ============================================
-const SWAP_MIN_HOURS = 24;
+const SWAP_MIN_HOURS = 12;
 function schedEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function schedShiftStartMs(weekStart, dayIndex, start) {
   const d = new Date(weekStart + 'T00:00:00'); d.setDate(d.getDate() + Number(dayIndex || 0));
