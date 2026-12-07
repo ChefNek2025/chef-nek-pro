@@ -5928,7 +5928,7 @@ async function renderConsulting(main, userData) {
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
       <div>
         <h1 class="page-title">🍽️ Restaurant Consulting</h1>
-        <p class="page-sub">Nationwide consulting — Zoom, in-person & on-site kitchen visits</p>
+        <p class="page-sub">Nationwide consulting — Google Meet, in-person & on-site kitchen visits</p>
       </div>
       <button onclick="openNewConsultModal()" style="height:42px;padding:0 20px;border-radius:12px;border:none;background:linear-gradient(135deg,#1D9E75,#16856A);color:#fff;font-family:var(--font-body);font-size:0.875rem;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(29,158,117,0.3);">
         + New Consultation
@@ -5969,8 +5969,8 @@ async function renderConsulting(main, userData) {
     <div style="font-size:0.875rem;font-weight:700;color:var(--ink);margin-bottom:14px;">💼 Consulting Packages</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
       ${[
-        {name:'Starter Package', price:'$1,500', color:'#1D9E75', mode:'🌐 Zoom', items:['3 Zoom sessions (1hr each)','Custom menu (20 items)','Food cost analysis','3 months Chef Nek Pro FREE','Available anywhere in the US']},
-        {name:'Growth Package', price:'$3,500', color:'#F2A623', mode:'🌐 Zoom + 🍳 In-Person', items:['5 sessions (Zoom + in-person option)','Full menu (40 items)','Staff hiring guide','2 Born to Kitchen staff','6 months Chef Nek Pro FREE','Chef Nek visits your city']},
+        {name:'Starter Package', price:'$1,500', color:'#1D9E75', mode:'🌐 Google Meet', items:['3 Google Meet sessions (1hr each)','Custom menu (20 items)','Food cost analysis','3 months Chef Nek Pro FREE','Available anywhere in the US']},
+        {name:'Growth Package', price:'$3,500', color:'#F2A623', mode:'🌐 Google Meet + 🍳 In-Person', items:['5 sessions (Google Meet + in-person option)','Full menu (40 items)','Staff hiring guide','2 Born to Kitchen staff','6 months Chef Nek Pro FREE','Chef Nek visits your city']},
         {name:'Full Launch Package', price:'$7,500', color:'#7C3AED', mode:'✈️ Chef Nek Flies to You', items:['Unlimited consultations (3mo)','Complete menu development','Chef Nek on-site kitchen setup','3 Born to Kitchen staff trained','12 months Chef Nek Pro FREE','Soft opening — Chef Nek present']},
       ].map(pkg => `
         <div style="background:#fff;border:1.5px solid ${pkg.color};border-radius:14px;padding:18px;position:relative;overflow:hidden;">
@@ -6136,8 +6136,8 @@ window.openNewConsultModal = function(pkgName='', pkgPrice='') {
           <input id="cm-location" type="text" placeholder="e.g. Houston, TX or London, UK" style="width:100%;height:44px;border-radius:10px;border:1.5px solid var(--border);padding:0 14px;font-family:var(--font-body);font-size:0.875rem;box-sizing:border-box;outline:none;"></div>
           <div><label style="font-size:0.68rem;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:4px;">🌐 Consultation Mode</label>
           <select id="cm-mode" style="width:100%;height:44px;border-radius:10px;border:1.5px solid var(--border);padding:0 12px;font-family:var(--font-body);font-size:0.875rem;background:#fff;outline:none;">
-            <option value="Zoom only">🌐 Zoom Only</option>
-            <option value="Zoom + In-Person">🌐 Zoom + In-Person</option>
+            <option value="Zoom only">🌐 Google Meet Only</option>
+            <option value="Zoom + In-Person">🌐 Google Meet + In-Person</option>
             <option value="Chef Nek Flies to Client">✈️ Chef Nek Flies to Client</option>
             <option value="In-Person DMV">🍳 In-Person (DMV Area)</option>
           </select></div>
@@ -6676,7 +6676,7 @@ async function htRenderTab(body) {
 
 function htRenderMaterials(el) {
   const decks = [
-    {icon:'🎓', name:'Chef Nek Certified: Online Curriculum', desc:'4 Zoom sessions x 2 hours. 51 slides including illustrations (fridge order, sink, handwashing, cooling, station and more), with your full spoken script in the speaker notes.', file:'/training/Chef-Nek-Certified-Online-Curriculum.pptx', type:'PowerPoint'},
+    {icon:'🎓', name:'Chef Nek Certified: Online Curriculum', desc:'4 Google Meet sessions x 2 hours. 51 slides including illustrations (fridge order, sink, handwashing, cooling, station and more), with your full spoken script in the speaker notes.', file:'/training/Chef-Nek-Certified-Online-Curriculum.pptx', type:'PowerPoint'},
     {icon:'📊', name:'Chef Nek Pro: Platform Presentation', desc:'29 slides explaining the platform, the hire page and Born to Kitchen, with full speaker script.', file:'/training/Chef-Nek-Pro-Platform-Presentation.pptx', type:'PowerPoint'}
   ];
   const card = 'background:var(--surface,#fff);border:1.5px solid var(--border);border-radius:14px;padding:16px;';
@@ -6838,7 +6838,7 @@ function htRenderTrainingSchedule(el, all) {
       const hue = [...(a.name||'')].reduce((h,c)=>h+c.charCodeAt(0),0)%360;
       row.innerHTML = '<div style="width:36px;height:36px;border-radius:50%;background:hsl('+hue+',50%,85%);display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;color:hsl('+hue+',50%,35%);flex-shrink:0;">'+ini+'</div>'
         +'<div style="flex:1;"><div style="font-size:0.875rem;font-weight:600;color:var(--ink);">'+a.name+'</div>'
-        +'<div style="font-size:0.72rem;color:var(--ink-muted);">'+(a.position||'Kitchen')+' · '+(a.trainingType==='inperson'?'🍳 In-Person at Black Lion':'💻 Zoom Online')+'</div></div>'
+        +'<div style="font-size:0.72rem;color:var(--ink-muted);">'+(a.position||'Kitchen')+' · '+(a.trainingType==='inperson'?'🍳 In-Person at Black Lion':'💻 Google Meet Online')+'</div></div>'
         +'<div style="text-align:right;"><div style="font-size:0.78rem;font-weight:700;color:var(--ink);">'+(a.trainingDate||'TBD')+'</div>'
         +'<div style="font-size:0.68rem;color:var(--ink-muted);">'+(a.trainingTime||'')+'</div></div>'
         +'<button onclick="htMarkTrained(\''+a.id+'\')" style="height:30px;padding:0 10px;border-radius:8px;border:none;background:var(--green);color:#fff;font-family:var(--font-body);font-size:0.68rem;font-weight:700;cursor:pointer;white-space:nowrap;">✅ Complete</button>';
@@ -6884,7 +6884,7 @@ function htApplicantCard(a, showActions) {
   // Info grid
   const grid = document.createElement('div');
   grid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;';
-  (isReq?[{label:'Position needed',val:a.position||'—'},{label:'Workers',val:a.workerCount||'—'},{label:'Start',val:a.startDate||'—'}]:[{label:'Position',val:a.position||'—'},{label:'Experience',val:a.experience||'—'},{label:'Training',val:a.trainingType==='inperson'?'In-Person':'Zoom Online'}]).forEach(m=>{
+  (isReq?[{label:'Position needed',val:a.position||'—'},{label:'Workers',val:a.workerCount||'—'},{label:'Start',val:a.startDate||'—'}]:[{label:'Position',val:a.position||'—'},{label:'Experience',val:a.experience||'—'},{label:'Training',val:a.trainingType==='inperson'?'In-Person':'Google Meet Online'}]).forEach(m=>{
     grid.innerHTML += '<div style="background:var(--cream);border-radius:9px;padding:9px 11px;"><div style="font-size:0.62rem;font-weight:700;color:var(--ink-muted);margin-bottom:2px;">'+m.label+'</div><div style="font-size:0.78rem;font-weight:600;color:var(--ink);">'+htEsc(m.val)+'</div></div>';
   });
   card.appendChild(grid);
@@ -7667,7 +7667,7 @@ window.htShowApplicantModal = function(existing) {
   // Training type + Date + Time
   box.innerHTML += '<div style="margin-bottom:12px;"><label style="display:block;font-size:0.7rem;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:5px;">Training Type</label>'
     +'<select id="ht-trainingtype" style="width:100%;height:44px;border-radius:10px;border:1.5px solid var(--border);padding:0 12px;font-family:var(--font-body);font-size:0.875rem;outline:none;background:#fff;color:var(--ink);">'
-    +'<option value="zoom"'+(existing?.trainingType==='zoom'?' selected':'')+'>💻 Zoom Online</option>'
+    +'<option value="zoom"'+(existing?.trainingType==='zoom'?' selected':'')+'>💻 Google Meet Online</option>'
     +'<option value="inperson"'+(existing?.trainingType==='inperson'?' selected':'')+'>🍳 In-Person at Black Lion Kitchen</option>'
     +'</select></div>';
 
