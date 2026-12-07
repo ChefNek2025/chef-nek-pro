@@ -508,6 +508,16 @@ html{scroll-behavior:smooth;scroll-padding-top:90px}
           <textarea id="a-bio" class="profile-textarea" placeholder="Any kitchen experience, why you want to work in a kitchen, your goals..."></textarea>
         </div>
 
+        <!-- Online class days (only for online training) -->
+        <div id="a-days-wrap" style="margin-bottom:20px;">
+          <label class="profile-label">Online class days (which schedule works for you?)</label>
+          <select id="a-days" class="profile-select">
+            <option value="Mon & Wed">Monday &amp; Wednesday</option>
+            <option value="Tue & Thu">Tuesday &amp; Thursday</option>
+            <option value="Either">Either works for me</option>
+          </select>
+        </div>
+
         <!-- Training type selection -->
         <div class="training-grid">
           <div class="training-card selected" id="train-zoom" onclick="selectTraining('zoom')">
@@ -649,6 +659,7 @@ window.selectTraining = (type) => {
   window._trainingType = type;
   document.getElementById('train-zoom').classList.toggle('selected', type === 'zoom');
   document.getElementById('train-inperson').classList.toggle('selected', type === 'inperson');
+  const dw = document.getElementById('a-days-wrap'); if (dw) dw.style.display = type === 'zoom' ? '' : 'none';
 };
 
 // ── Load certified workers ─────────────────────────
@@ -899,6 +910,7 @@ window.submitApplication = async () => {
       availability: document.getElementById('a-avail')?.value,
       bio: document.getElementById('a-bio')?.value || '',
       trainingType: window._trainingType,
+      trainingDays: window._trainingType === 'zoom' ? (document.getElementById('a-days')?.value || '') : '',
       trainingFee: window._trainingType === 'inperson' ? 299 : 150,
       stage: 'applied', source: 'hire-page',
       requestType: 'worker-application',
@@ -907,10 +919,10 @@ window.submitApplication = async () => {
     });
     await addDoc(collection(db, 'notifications'), {
       type: 'worker-application',
-      message: `👨‍🍳 NEW APPLICANT: ${name} — ${position} — ${window._trainingType === 'inperson' ? 'In-Person' : 'Online'} training`,
+      message: `👨‍🍳 NEW APPLICANT: ${name} — ${position} — ${window._trainingType === 'inperson' ? 'In-Person' : 'Online (' + (document.getElementById('a-days')?.value || '') + ')'} training`,
       restaurantId: 'admin', read: false, createdAt: serverTimestamp()
     });
-    fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({kind:'worker-application',name,phone,email:document.getElementById('a-email')?.value||'',position,training:window._trainingType==='inperson'?'In-Person':'Online',source:'hire-page'})}).catch(()=>{});
+    fetch('/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({kind:'worker-application',name,phone,email:document.getElementById('a-email')?.value||'',position,training:window._trainingType==='inperson'?'In-Person':'Online ('+(document.getElementById('a-days')?.value||'')+')',source:'hire-page'})}).catch(()=>{});
     document.getElementById('apply-form').style.display = 'none';
     document.getElementById('apply-success').classList.add('show');
   } catch(e) {

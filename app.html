@@ -6839,7 +6839,7 @@ function htRenderTrainingSchedule(el, all) {
       const hue = [...(a.name||'')].reduce((h,c)=>h+c.charCodeAt(0),0)%360;
       row.innerHTML = '<div style="width:36px;height:36px;border-radius:50%;background:hsl('+hue+',50%,85%);display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:800;color:hsl('+hue+',50%,35%);flex-shrink:0;">'+ini+'</div>'
         +'<div style="flex:1;"><div style="font-size:0.875rem;font-weight:600;color:var(--ink);">'+a.name+'</div>'
-        +'<div style="font-size:0.72rem;color:var(--ink-muted);">'+(a.position||'Kitchen')+' · '+(a.trainingType==='inperson'?'🍳 In-Person at Black Lion':'💻 Google Meet Online')+'</div></div>'
+        +'<div style="font-size:0.72rem;color:var(--ink-muted);">'+(a.position||'Kitchen')+' · '+(a.trainingType==='inperson'?'🍳 In-Person at Black Lion':'💻 Google Meet Online'+(a.trainingDays?' · '+String(a.trainingDays).replace(/[<>&"]/g,''):''))+'</div></div>'
         +'<div style="text-align:right;"><div style="font-size:0.78rem;font-weight:700;color:var(--ink);">'+(a.trainingDate||'TBD')+'</div>'
         +'<div style="font-size:0.68rem;color:var(--ink-muted);">'+(a.trainingTime||'')+'</div></div>'
         +(a.trainingType!=='inperson' && /^https:\/\//i.test(a.trainingLink||'') ? '<a href="'+String(a.trainingLink).replace(/"/g,'&quot;')+'" target="_blank" rel="noopener" style="height:30px;padding:0 10px;border-radius:8px;background:#1A73E8;color:#fff;font-size:0.68rem;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;">📹 Join</a>' : '')
@@ -7673,6 +7673,11 @@ window.htShowApplicantModal = function(existing) {
     +'<option value="inperson"'+(existing?.trainingType==='inperson'?' selected':'')+'>🍳 In-Person at Black Lion Kitchen</option>'
     +'</select></div>';
 
+  box.innerHTML += '<div style="margin-bottom:12px;"><label style="display:block;font-size:0.7rem;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:5px;">Online class days</label>'
+    +'<select id="ht-trainingdays" style="width:100%;height:44px;border-radius:10px;border:1.5px solid var(--border);padding:0 12px;font-family:var(--font-body);font-size:0.875rem;outline:none;background:#fff;color:var(--ink);">'
+    +['','Mon & Wed','Tue & Thu','Either'].map(function(v){ return '<option value="'+v+'"'+((existing?.trainingDays||'')===v?' selected':'')+'>'+(v===''?'(not set)':v==='Either'?'Either works':v.replace('&','&amp;'))+'</option>'; }).join('')
+    +'</select></div>';
+
   box.innerHTML += '<div style="margin-bottom:12px;"><label style="display:block;font-size:0.7rem;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:5px;">Google Meet link (online training)</label>'
     +'<div style="display:flex;gap:8px;"><input type="url" id="ht-traininglink" placeholder="https://meet.google.com/abc-defg-hij" value="'+String(existing?.trainingLink||'').replace(/"/g,'&quot;')+'" style="flex:1;min-width:0;height:44px;border-radius:10px;border:1.5px solid var(--border);padding:0 14px;font-family:var(--font-body);font-size:0.875rem;outline:none;box-sizing:border-box;">'
     +'<a href="https://meet.google.com/new" target="_blank" rel="noopener" style="height:44px;padding:0 12px;border-radius:10px;background:#1A73E8;color:#fff;font-size:0.75rem;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;">New Meet</a></div></div>';
@@ -7716,6 +7721,7 @@ window.htShowApplicantModal = function(existing) {
       trainingType: document.getElementById('ht-trainingtype')?.value||'zoom',
       trainingDate: document.getElementById('ht-trainingdate')?.value||'',
       trainingTime: document.getElementById('ht-trainingtime')?.value||'',
+      trainingDays: document.getElementById('ht-trainingdays')?.value||'',
       trainingLink: (function(v){ v=(v||'').trim(); return /^https:\/\//i.test(v)?v:''; })(document.getElementById('ht-traininglink')?.value),
       trainingFee: parseFloat(document.getElementById('ht-trainingfee')?.value||0)||0,
       placementFee: parseFloat(document.getElementById('ht-placementfee')?.value||0)||0,
