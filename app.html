@@ -15154,7 +15154,15 @@ async function schedRenderSwapPanel(rid) {
     if (need.length) sections.push(['🔔 Swaps waiting for approval (' + need.length + ')', need.map(s => mk(s, 'border-color:#F2A623;background:#FFFBF0;', [
       btn('✅ Approve', 'background:#1D9E75;color:#fff;', async () => { await schedSwapApprove(rid, s); showToast('✅ Swap approved. Schedule updated.'); }),
       btn('Decline', 'background:#FFF0F0;color:#E53935;', async () => { await schedSwapSetStatus(s, 'rejected'); showToast('Swap declined'); })]))]);
-    if (wait.length) sections.push(['⏳ Waiting for the coworker to accept (' + wait.length + ')', wait.map(s => mk(s, 'opacity:.95;', (s.toEmpId ? [btn('✅ Approve now (skip their tap)', 'background:#1D9E75;color:#fff;', async () => { await schedSwapApprove(rid, s); showToast('✅ Swap approved. Schedule updated.'); })] : [schedSwapEl('span', 'font-size:0.72rem;color:var(--ink-muted);align-self:center;', 'Open to anyone: a coworker must tap "I\'ll take it" first')]).concat([btn('Cancel', 'background:#F1F3F2;color:#5F6B66;', async () => { await schedSwapSetStatus(s, 'cancelled'); })])))]);
+    if (wait.length) sections.push(['⏳ Waiting for the coworker to accept (' + wait.length + ')', wait.map(s => mk(s, 'opacity:.95;', (s.toEmpId ? [btn('✅ Approve now (skip their tap)', 'background:#1D9E75;color:#fff;', async () => { await schedSwapApprove(rid, s); showToast('✅ Swap approved. Schedule updated.'); })] : [btn('👤 Pick coworker & approve', 'background:#1D9E75;color:#fff;', async () => {
+        const st = (await schedLoadStaff(rid)).filter(x => x.id !== s.fromEmpId);
+        if (!st.length) throw new Error('No other active employees');
+        const nm = await new Promise(res => staffPickDialog('Who takes this shift?', st.map(x => x.name), '', v => res(v), { onCancel: () => res(null) }));
+        if (!nm) return;
+        const pick = st.find(x => x.name === nm); if (!pick) return;
+        await schedSwapApprove(rid, Object.assign({}, s, { toEmpId: pick.id, toName: pick.name }));
+        showToast('✅ Swap approved. ' + pick.name + ' now has the shift.');
+      })]).concat([btn('Cancel', 'background:#F1F3F2;color:#5F6B66;', async () => { await schedSwapSetStatus(s, 'cancelled'); })])))]);
   }
   if (!isAdmin && myId) {
     const forMe = swaps.filter(s => s.status === 'pending_coworker' && s.fromEmpId !== myId && (s.toEmpId === myId || !s.toEmpId));
