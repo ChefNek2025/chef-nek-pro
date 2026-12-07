@@ -14996,13 +14996,31 @@ window.schedOpenSwapModal = async function(rid, preShift) {
   const loadShifts = async () => {
     shSel.innerHTML = ''; msg.textContent = ''; myShifts = []; fillTo();
     if (!meSel.value) { shSel.innerHTML = '<option value="">Choose your name first</option>'; return; }
+    let why = '';
     try {
       const snap = await getDocs(query(collection(db, 'scheduleShifts'), where('restaurantId', '==', rid), where('employeeId', '==', meSel.value)));
       const minStart = Date.now() + SWAP_MIN_HOURS * 36e5;
-      myShifts = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => !s.isOff && schedShiftStartMs(s.weekStart, s.dayIndex, s.startTime) >= minStart)
+      const mine = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      myShifts = mine.filter(s => !s.isOff && schedShiftStartMs(s.weekStart, s.dayIndex, s.startTime) >= minStart)
         .sort((a, b) => schedShiftStartMs(a.weekStart, a.dayIndex, a.startTime) - schedShiftStartMs(b.weekStart, b.dayIndex, b.startTime));
+      if (!myShifts.length) {
+        const me0 = staff.find(s => s.id === meSel.value);
+        const work = mine.filter(s => !s.isOff);
+        if (work.length) {
+          const next = work.map(s => schedShiftStartMs(s.weekStart, s.dayIndex, s.startTime)).sort((a, b) => b - a)[0];
+          why = 'You have ' + work.length + ' shift' + (work.length > 1 ? 's' : '') + ', but all start in the past or in less than ' + SWAP_MIN_HOURS + ' hours (latest: ' + new Date(next).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '). Shifts on later weeks will show here once the manager adds them.';
+        } else if (mine.length) {
+          why = 'Your upcoming days are marked OFF, which cannot be swapped.';
+        } else {
+          const all = await getDocs(query(collection(db, 'scheduleShifts'), where('restaurantId', '==', rid)));
+          const other = all.docs.map(d => d.data()).filter(s => me0 && s.employeeName === me0.name && s.employeeId !== meSel.value && !s.isOff);
+          why = other.length
+            ? 'Your shifts are saved under an older record of your name. Ask the manager to re-add them to the schedule.'
+            : 'No shifts are assigned to ' + (me0 ? me0.name : 'you') + ' yet (' + all.size + ' shift' + (all.size === 1 ? '' : 's') + ' on this restaurant\'s schedule in total). Ask the manager to add yours on the Schedule page.';
+        }
+      }
     } catch (e) { msg.textContent = 'Could not load your shifts.'; return; }
-    if (!myShifts.length) { shSel.innerHTML = '<option value="">No shifts more than ' + SWAP_MIN_HOURS + ' hours away</option>'; return; }
+    if (!myShifts.length) { shSel.innerHTML = '<option value="">No shifts more than ' + SWAP_MIN_HOURS + ' hours away</option>'; msg.textContent = why; return; }
     myShifts.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = schedShiftDayLabel(s.weekStart, s.dayIndex) + '  ' + schedFmt12h(s.startTime) + '–' + schedFmt12h(s.endTime) + (s.position ? '  · ' + s.position : ''); if (preShift && preShift.id === s.id) o.selected = true; shSel.appendChild(o); });
   };
   meSel.onchange = async () => {
