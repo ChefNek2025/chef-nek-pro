@@ -424,7 +424,7 @@ html[data-theme="dark"] .feat-card:hover{box-shadow:0 26px 50px -22px color-mix(
 .cv-stage{position:relative;height:430px;perspective:1300px;overflow:hidden;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .cv-stage.drag{cursor:grabbing}
 .cv-ring{position:absolute;inset:0;transform-style:preserve-3d}
-.cv-card{position:absolute;left:50%;top:50%;width:230px;height:290px;margin:-145px 0 0 -115px;border-radius:26px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;color:#fff;box-shadow:0 22px 44px -18px rgba(11,40,24,.55);will-change:transform;backface-visibility:hidden;border:1px solid rgba(255,255,255,.14);background:#0B2818}
+.cv-card{position:absolute;left:50%;top:50%;width:230px;height:290px;margin:-145px 0 0 -115px;border-radius:26px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;color:#fff;box-shadow:0 22px 44px -18px rgba(11,40,24,.55);will-change:transform;backface-visibility:hidden;border:1px solid rgba(255,255,255,.18);background:linear-gradient(135deg,var(--c1,#1D9E75),var(--c2,#0B2818))}
 .cv-art{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 .cv-card::after{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(6,13,10,0) 40%,rgba(6,13,10,.88) 100%);pointer-events:none}
 .cv-top,.cv-bot{position:relative;z-index:2}
@@ -1234,18 +1234,18 @@ cost:`<defs><linearGradient id="g12" x1="0" y1="0" x2="1" y2="1"><stop offset="0
 <g transform="rotate(12 170 170)"><path d="M130 150h60l14 22-14 22h-60z" fill="#0B2818"/><circle cx="144" cy="172" r="5" fill="#F2A623"/><text x="176" y="180" text-anchor="middle" font-family="Inter,sans-serif" font-size="22" font-weight="800" fill="#F2A623">$</text></g>`
 };
   var cards=[
-    {art:'schedule',ic:'📅',h:'Schedule',p:'Weekly shifts on every phone.',t:'Core'},
-    {art:'swap',ic:'🔁',h:'Shift swaps',p:'Ask, accept, approve.',t:'New'},
-    {art:'tools',ic:'🔪',h:'Built by a chef',p:'Made in a real kitchen.',t:'Chef Nek'},
-    {art:'recipe',ic:'📋',h:'Recipe Book',p:'Recipes, portions and steps.',t:'Kitchen'},
-    {art:'prep',ic:'✅',h:'Prep Lists',p:'Check off tasks live.',t:'Kitchen'},
-    {art:'temp',ic:'🌡️',h:'Temp Log',p:'Record temperatures digitally.',t:'Safety'},
-    {art:'scan',ic:'📷',h:'Food Scanner',p:'Scan food with the camera.',t:'AI'},
-    {art:'hire',ic:'👥',h:'Hire',p:'Find trained cooks fast.',t:'Staff'},
-    {art:'cert',ic:'🎓',h:'Certified',p:'4 classes, 1 hour each.',t:'Jan 2027'},
-    {art:'team',ic:'💬',h:'Team Hub',p:'Chat and tasks for the team.',t:'Team'},
-    {art:'station',ic:'🗺️',h:'Station Guide',p:'Set up every station right.',t:'Kitchen'},
-    {art:'cost',ic:'💰',h:'Food Cost',p:'Know the cost of each plate.',t:'Money'}
+    {art:'schedule',c:['#3b82f6','#1e3a8a'],ic:'📅',h:'Schedule',p:'Weekly shifts on every phone.',t:'Core'},
+    {art:'swap',c:['#EFC443','#a8790a'],ic:'🔁',h:'Shift swaps',p:'Ask, accept, approve.',t:'New'},
+    {art:'tools',c:['#1b5a3a','#0B2818'],ic:'🔪',h:'Built by a chef',p:'Made in a real kitchen.',t:'Chef Nek'},
+    {art:'recipe',c:['#e0663a','#8f2c14'],ic:'📋',h:'Recipe Book',p:'Recipes, portions and steps.',t:'Kitchen'},
+    {art:'prep',c:['#25b78a','#0e5a45'],ic:'✅',h:'Prep Lists',p:'Check off tasks live.',t:'Kitchen'},
+    {art:'temp',c:['#ef5a46','#8a1f12'],ic:'🌡️',h:'Temp Log',p:'Record temperatures digitally.',t:'Safety'},
+    {art:'scan',c:['#14b8a6','#0b5a52'],ic:'📷',h:'Food Scanner',p:'Scan food with the camera.',t:'AI'},
+    {art:'hire',c:['#8b5cf6','#4527a0'],ic:'👥',h:'Hire',p:'Find trained cooks fast.',t:'Staff'},
+    {art:'cert',c:['#e0508b','#7d1b48'],ic:'🎓',h:'Certified',p:'4 classes, 1 hour each.',t:'Jan 2027'},
+    {art:'team',c:['#0ea5e9','#075985'],ic:'💬',h:'Team Hub',p:'Chat and tasks for the team.',t:'Team'},
+    {art:'station',c:['#8fb02f','#3f5a10'],ic:'🗺️',h:'Station Guide',p:'Set up every station right.',t:'Kitchen'},
+    {art:'cost',c:['#f97316','#9a3412'],ic:'💰',h:'Food Cost',p:'Know the cost of each plate.',t:'Money'}
   ];
   var ring=document.getElementById('cvRing'),stage=document.getElementById('cvStage');
   if(!ring||!stage)return;
@@ -1253,7 +1253,8 @@ cost:`<defs><linearGradient id="g12" x1="0" y1="0" x2="1" y2="1"><stop offset="0
   cards.forEach(function(d){
     var e=document.createElement('div');
     e.className='cv-card';
-    e.innerHTML='<svg class="cv-art" viewBox="0 0 230 290" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'+ART[d.art].replace(/id="(\w+)"/g,'id="$1_'+d.art+'"').replace(/url\(#(\w+)\)/g,'url(#$1_'+d.art+')')+'</svg>'+
+    e.style.setProperty('--c1',d.c[0]);e.style.setProperty('--c2',d.c[1]);
+    e.innerHTML='<svg class="cv-art" viewBox="0 0 230 290" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'+ART[d.art].replace(/<rect width="230" height="290" fill="url\(#g\d+\)"\/>/,'').replace(/id="(\w+)"/g,'id="$1_'+d.art+'"').replace(/url\(#(\w+)\)/g,'url(#$1_'+d.art+')')+'</svg>'+
       '<div class="cv-top"><span class="ic">'+d.ic+'</span></div>'+
       '<div class="cv-bot"><h3>'+d.h+'</h3><p>'+d.p+'</p><span class="tg">'+d.t+'</span></div>';
     ring.appendChild(e);els.push(e);
@@ -1262,15 +1263,19 @@ cost:`<defs><linearGradient id="g12" x1="0" y1="0" x2="1" y2="1"><stop offset="0
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function layout(){
     var w=stage.clientWidth,k=w<600?.85:Math.max(.6,Math.min(1,w/1200));
+    function SC(a){return (.62+Math.min(a,4.2)*.1)*k*1.08}
+    function RT(a){return Math.min(a*17,62)}
+    function WD(a){return 230*SC(a)*Math.max(Math.cos(RT(a)*Math.PI/180),.5)}
+    var gap=26*k,X=[0];
+    for(var n=1;n<=N;n++)X[n]=X[n-1]+WD(n-1)/2+WD(n)/2+gap;
     for(var i=0;i<N;i++){
       var d=((i-pos)%N+N)%N; if(d>N/2)d-=N;
-      var a=Math.abs(d),cl=Math.min(a,4.2);
-      var x=Math.sign(d)*230*.95*k*(.52*cl+.06*cl*cl+(a>cl?(a-cl)*1.1:0));
-      var rot=-Math.sign(d)*Math.min(a*17,62);
-      var sc=(.62+cl*.1)*k*1.08;
+      var a=Math.abs(d),f=Math.floor(a),x=Math.sign(d)*(X[f]+(X[Math.min(f+1,N)]-X[f])*(a-f));
+      var cl=Math.min(a,4.2);
+      var rot=-Math.sign(d)*RT(a);
       var z=-120+cl*60;
       var y=Math.min(a,4)*Math.min(a,4)*-3;
-      els[i].style.transform='translate3d('+x+'px,'+y+'px,'+z+'px) rotateY('+rot+'deg) scale('+sc+')';
+      els[i].style.transform='translate3d('+x+'px,'+y+'px,'+z+'px) rotateY('+rot+'deg) scale('+SC(a)+')';
       els[i].style.zIndex=Math.round(100-a*5);
       els[i].style.opacity=a>5.6?0:1;
     }
